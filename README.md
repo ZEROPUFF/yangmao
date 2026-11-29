@@ -1,9 +1,10 @@
 # 线报小助手 · 转发程序（天翼云 Windows 版）
 
-一句话：这个小程序住在天翼云那台电脑上，负责两件事——
+一句话：这个小程序住在天翼云那台电脑上，负责三件事：
 
 1. 连上 QQ 官方机器人「线报小助手」（AppID 1906574215），保持在线；
-2. 本机开一个推送口（http://127.0.0.1:18080/push），线报酷的命中内容送进来，它就转发到你的 QQ 群里。
+2. 定时从线报来源（目前是线报酷）拉新线报，按规则过滤、转链、排版后发到你的 QQ 群；
+3. 本机开一个管理台和推送口（http://127.0.0.1:18080/），可以在浏览器里改配置、看日志，外部脚本也能通过 `/push` 推消息进群。
 
 它不登录任何 QQ 号，只用官方机器人接口，AppSecret 只填在这台机器的 config.json 里，不经过聊天、不发给任何人。
 
@@ -12,13 +13,24 @@
 1. 把整个 `qq-forwarder` 文件夹放到天翼云那台电脑上（桌面就行）。
 2. 如果这台电脑还没装 Python：去 https://www.python.org/downloads/ 装最新版，
    安装时务必勾上 **Add python.exe to PATH**。
-   （已经在命令行敲 `python --version` 能出版本号的，跳过这步。）
-3. 双击 **install_deps.bat**，等它装完 websockets。
-4. 用记事本打开 **config.json**，把 `app_secret` 的空引号里填上密钥：
-   QQ 开放平台（q.qq.com）→ 线报小助手 → 开发设置 → 点「查看 AppSecret」，
-   复制那串字符粘进去，保存。**只填在这台机器上，不要发到聊天里。**
+   （已经在命令行敲 `python --version` 能出版本号的，跳过这步。需要 3.10 或更新版本。）
+3. 双击 **install_deps.bat**，等它装完依赖（fastapi、uvicorn、httpx、websockets）。
+4. 把 **config.example.json** 复制一份改名为 **config.json**，用记事本打开填好：
+   - `app_id` / `app_secret`：QQ 开放平台（q.qq.com）→ 线报小助手 → 开发设置 → 「查看 AppSecret」；
+   - `push_key`：随便设一串字符，外部脚本调用 `/push` 时要带上；**留空则 /push 拒绝所有请求**。
+   **config.json 只放在这台机器上，不要发到聊天里，也不要提交到 git。**
 5. 双击 **start.bat**。看到日志出现「access_token 已刷新」「已上线: 线报小助手」
    就说明机器人活了。这个黑窗口**不要关**，关了程序就停。
+
+## 从 v2（单文件版）升级
+
+直接用新文件覆盖旧文件夹，保留原来的 `config.json` 和 `seen.json`，然后重新双击 install_deps.bat 安装新依赖。
+第一次启动时程序会自动：
+
+- 把 config.json 里的 `xianbao_groups`（关键词分组）转换成新的 `rules` 格式，原文件备份为 `config.json.bak`；
+- 把 seen.json 里的线报进度搬进 `data.db`，不会重复推送旧线报。
+
+注意：v2 里 `push_key` 有个写死的默认值，v3 去掉了。如果 config.json 里没有写 `push_key`，/push 会拒绝请求，需要补上。
 
 ## 让它记住你的群（只做一次）
 
@@ -28,16 +40,77 @@
 
 ## 测试推送
 
-在天翼云那台电脑上打开 PowerShell，粘贴运行：
+在管理台「概览」页的「测试推送」里发一条，或者在 PowerShell 里运行（把 `你的push_key` 换成 config.json 里的值）：
 
 ```powershell
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:18080/push -Headers @{"X-Push-Key"="xbk-7f3d9"} -ContentType "application/json" -Body '{"text":"测试线报：转发程序已连通"}'
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:18080/push -Headers @{"X-Push-Key"="你的push_key"} -ContentType "application/json" -Body '{"text":"测试线报：转发程序已连通"}'
 ```
 
-群里收到这条消息 = 全线打通。
+群里收到这条消息 = 全线打通。所有接口的说明和在线调试页面在 http://127.0.0.1:18080/docs 。
+
+## 代码结构
+
+一条线报的处理流程是：**来源 → 流水线（规则 → 过滤 → 转链 → 合集判定 → 排版 → 组装）→ 发送**。
+
+```
+forwarder.py            启动入口（start.bat 运行的就是它）
+app/
+  main.py               组装各部件，启动管理台、QQ 网关和轮询
+  settings.py           config.json 的结构定义和读写（所有配置项和默认值都在这里）
+  scheduler.py          每个来源一个独立的轮询循环
+  store.py              data.db：各来源的拉取进度
+  qq/                   QQ 机器人：token、发消息、WebSocket 网关
+  sources/              线报来源
+    base.py             来源的统一接口（Item、PollSource）
+    xianbao_fun.py      线报酷
+    push.py             /push 推送口
+  pipeline/             处理流水线
+    runner.py           步骤顺序（DEFAULT_STEPS）
+    rules.py            规则匹配
+    text.py             纯文本处理（正文清洗、链接提取等）
+    steps/              每个步骤一个文件
+  integrations/         外部接口：折淘客（京东 / 淘宝）、AI
+  api/admin.py          管理台接口
+  static/admin.html     管理台页面
+```
+
+### 改规则
+
+规则在 config.json 的 `rules` 里，按顺序匹配，第一条命中的生效：
+
+```json
+{
+  "name": "号卡情报",
+  "enabled": true,
+  "label": "",
+  "match": {
+    "any_keywords": ["话费", "流量"],
+    "none_keywords": ["已失效"],
+    "sources": []
+  }
+}
+```
+
+- `any_keywords`：标题或正文包含任意一个就命中；
+- `none_keywords`：包含任意一个就不命中；
+- `sources`：只对这些来源 id 生效，空表示所有来源；
+- `label`：消息开头【】里的文字，留空用 `name`。
+
+管理台的「关键词分组」文本框改的是 `any_keywords`，保存时其他字段会保留。程序运行中直接改 config.json 也会自动生效。
+
+### 加一个新的线报来源
+
+1. 在 `app/sources/` 下新建文件，写一个继承 `PollSource` 的类，实现 `fetch()`，把网站数据转成 `Item`（参考 `xianbao_fun.py`）；
+2. 在 `app/sources/__init__.py` 的 `SOURCE_TYPES` 里注册；
+3. 在 config.json 的 `sources` 里加一项 `{"id": "唯一标识", "type": "注册的类型名", "name": "显示名", "interval": 300}`，重启程序。
+
+### 加一个处理步骤（例如新的 AI 功能）
+
+在 `app/pipeline/steps/` 下新建文件，写一个继承 `Step` 的类，实现 `run(ctx, svc)`：
+返回 `None` 继续下一步，返回 `Skip("原因")` 跳过这条，返回 `Halt("原因")` 停下等下一轮重试。
+然后把它加进 `app/pipeline/runner.py` 的 `DEFAULT_STEPS`。
 
 ## 之后的事
 
-- 线报酷 → 这个推送口的对接（设备托管脚本那一段），等上面都跑通后 Muse 再陪你接。
 - 如果发送返回错误（比如提示无权限/未上线之类），把 forwarder.log 发给 Muse 看。
 - 开机自启、断线守护这些等先跑稳了再加，现在先手动双击 start.bat。

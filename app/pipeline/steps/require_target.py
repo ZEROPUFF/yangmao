@@ -1,0 +1,12 @@
+from ..context import Halt, Step
+
+
+class RequireTarget(Step):
+    """还没捕获目标群时先停下，不消耗进度，等捕获后再发。放在转链之前，避免白调接口。"""
+
+    name = "require_target"
+
+    async def run(self, ctx, svc):
+        if not ctx.settings.group_openid:
+            return Halt("线报命中但 group_openid 未捕获，跳过本轮发送")
+        return None

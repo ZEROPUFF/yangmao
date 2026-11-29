@@ -1,0 +1,50 @@
+"""京东转链（折淘客 → 京东联盟）。"""
+
+import json
+import re
+
+from .ztk import ztk_get
+
+
+def jd_candidates(link):
+    """线报正文里的京东短链常粘着价格文字（如 …mOQLwWQ9.89元），生成几个候选逐个试。"""
+    cands = [link]
+    m = re.match(r"(https?://u\.jd\.com/)([A-Za-z0-9.\-]+)", link)
+    if m:
+        base, seg = m.group(1), m.group(2)
+        for cand in (
+            seg.split(".")[0].rstrip("0123456789"),
+            re.sub(r"-\d+$", "", seg).rstrip("0123456789"),
+            seg.rstrip("0123456789"),
+        ):
+            if cand and base + cand not in cands:
+                cands.append(base + cand)
+    return cands[:3]
+
+
+async def convert_jd(http, s, link):
+    """返回 (推广短链, 商品主图, 京口令)；signurl=5 一次调用同时拿到。"""
+    for cand in jd_candidates(link):
+        data = await ztk_get(
+            http,
+            "/api/open_jing_union_open_promotion_byunionid_get.ashx",
+            {
+                "appkey": s.ztk_appkey,
+                "materialId": cand,
+                "unionId": s.jd_union_id,
+                "chainType": 2,
+                "signurl": 5,
+            },
+        )
+        content = data.get("content") or []
+        if content:
+            c = content[0]
+            if c.get("shorturl"):
+                return c["shorturl"], c.get("pict_url"), (c.get("tkl") or "").strip() or None
+        inner = (data.get("jd_union_open_promotion_byunionid_get_response") or {}).get("result")
+        if isinstance(inner, str):
+            inner = json.loads(inner)
+        short = ((inner or {}).get("data") or {}).get("shortURL")
+        if short:
+            return short, None, None
+    return None, None, None
