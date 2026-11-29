@@ -1,0 +1,21 @@
+# 含密钥的本地配置，不进仓库（模板见 config.example.json）
+config.json
+config.json.tmp
+config.json.bak
+secrets.json
+
+# 运行时产生的数据
+forwarder.log
+seen.json
+*.db
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 编辑器
+.vscode/
+.idea/

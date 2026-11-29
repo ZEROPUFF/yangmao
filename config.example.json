@@ -1,0 +1,12 @@
+{
+    "app_id": "",
+    "app_secret": "",
+    "group_openid": "",
+    "push_host": "127.0.0.1",
+    "push_key": "",
+    "push_port": 18080,
+    "ztk_appkey": "",
+    "ztk_sid_tb": "",
+    "tb_pid": "",
+    "jd_union_id": ""
+}
