@@ -199,7 +199,7 @@ class ShotFinder:
         st = self.state
         sid, title, url, day = post
         try:
-            page = await http.get(url, headers=PAGE_UA, timeout=12)
+            page = await http.get(url, headers=PAGE_UA, timeout=15)
             imgs = extract_post_images(page.text, str(page.url)) if page.status_code == 200 else []
         except Exception:  # noqa: BLE001
             return False

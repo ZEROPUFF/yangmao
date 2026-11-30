@@ -18,7 +18,7 @@ DEFAULT_STEPS = [
     QualityGate(),    # 纯文字、太单薄的不发
     Dedupe(),         # 和最近发过的标题相似就不发
     AIReview(),       # AI 审核（按规则开关；放在转链前，被拒的不浪费转链调用）
-    PostImages(),     # 取原帖图片（只对要发的线报请求原帖页面）
+    PostImages(),     # 取原帖正文和图片（只对要发的线报请求原帖页面；列表里的正文没换行，链接会粘字）
     ConvertLinks(),   # 转链 + 商品图
     Roundup(),        # 合集判定
     Layout(),         # 正文排版（AI 或规则清洗）

@@ -40,13 +40,35 @@ def meaningful_chars(raw):
     return len(re.sub(r"[^\w\u4e00-\u9fff]+", "", URL_RE.sub("", raw or "")))
 
 
+# 电商短链的短码是固定位数：京东 u.jd.com/ 后 7 位、淘宝 m.tb.cn/h. 后 7 位、拼多多 p.pinduoduo.com/ 后 8 位。
+# 线报酷列表接口的正文没有换行，链接后面常粘着下一行的字母数字（u.jd.com/mazjpJo + pidan → mazjpJopidan、
+# u.jd.com/mDqNRNF + 9.9 → mDqNRNF9.9），按位数截断就能分开。
+_FIXED_CODE_RE = re.compile(
+    r"^(https?://(?:u\.jd\.com/[A-Za-z0-9]{7}|(?:m|s)\.tb\.cn/h\.[A-Za-z0-9]{7}|p\.pinduoduo\.com/[A-Za-z0-9]{8}))"
+    r"(?=[A-Za-z0-9.\-])(?!\?)",
+)
+
+
+def _cut_fixed_code(url):
+    """按短码位数切开粘了字的电商短链，返回 (链接, 粘上的尾巴)。不是这几种短链、或者没粘字时尾巴为空。"""
+    m = _FIXED_CODE_RE.match(url)
+    if not m:
+        return url, ""
+    return m.group(1), url[m.end(1):]
+
+
 def _split_urls(match_text):
-    """一个匹配里可能粘着好几个链接（…abchttps://…），拆开；去掉每个链接尾巴上的标点。
-    返回 [(片段, 是否链接)]，片段按原顺序拼起来等于原文。"""
+    """一个匹配里可能粘着好几个链接（…abchttps://…），拆开；去掉每个链接尾巴上的标点；
+    电商短链按短码位数截断，粘上的字放回正文。返回 [(片段, 是否链接)]，片段按原顺序拼起来等于原文。"""
     out = []
     pieces = re.split(r"(?=https?://)", match_text)
     for piece in pieces:
         if not piece:
+            continue
+        url, glued = _cut_fixed_code(piece)
+        if glued:
+            out.append((url, True))
+            out.append((glued, False))
             continue
         core = piece.rstrip(URL_TAIL_JUNK)
         if core.startswith("http") and len(core) > len("https://"):

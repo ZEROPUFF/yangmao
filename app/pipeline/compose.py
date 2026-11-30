@@ -34,7 +34,18 @@ def link_lines(ll):
 
 
 def rows_to_text(rows):
-    return "\n".join(v for _, v in rows)
+    """纯文字版（经典发送、处理记录）：步骤写成「① 领券」顶格，商品名写成「◆ 商品」，它们前面空一行。"""
+    lines = []
+    for kind, value in number_steps(rows):
+        if kind in ("step", "step_code", "item") and lines and lines[-1] != "":
+            lines.append("")
+        if kind in ("step", "step_code"):
+            lines.append(f"{value[0]} {value[1]}")
+        elif kind == "item":
+            lines.append(f"◆ {value}")
+        else:
+            lines.append(value)
+    return "\n".join(lines)
 
 
 # ---------------- AI 排版 ----------------
@@ -75,8 +86,10 @@ def check_ai_body(body, tokens, source_text):
     fake = [t for t in used if t not in tokens]
     if fake:
         return None, f"编造了占位符 {fake[:3]}"
-    if any(k == "url" for k, _ in tokens.values()) and not any(tokens[t][0] == "url" for t in used):
-        return None, "把链接全删了"
+    # 要发的链接（店铺首页之类已经在 tokenize 时去掉了）一个都不能少：少了多半是 AI 把后面的商品漏了
+    missing = [t for t, (k, _) in tokens.items() if k == "url" and t not in used]
+    if missing:
+        return None, f"漏了链接 {missing[:3]}"
     # 同一个占位符只留第一次出现
     seen = set()
 
@@ -94,14 +107,92 @@ def check_ai_body(body, tokens, source_text):
     extra = [n for n in NUM_RE.findall(plain) if n not in allowed]
     if extra:
         return None, f"出现了原文没有的数字 {extra[:3]}"
+    # 步骤不能编：原文没提到券，AI 却写了「领券」；原文没说凑单 / 加购，却写了这一步
+    src = source_text.replace("劵", "券")
+    for line in body.split("\n"):
+        if not STEP_MARK_RE.match(line):
+            continue
+        step = line.replace("劵", "券")
+        for word, need in (("券", "券|领"), ("凑单", "凑"), ("加购", "加购|加车|购物车"), ("口令", "口令|〔口令")):
+            if word in step and not re.search(need, src):
+                return None, f"编了原文没有的步骤「{STEP_MARK_RE.sub('', line).strip()[:12]}」"
+    why = _check_link_places(body, source_text)
+    if why:
+        return None, why
     return body, ""
 
 
+# 步骤行里的动作 → 原文里这个链接前面应该能找到的字
+_ACTION_NEED = (("凑", "凑"), ("领", "领|券|劵"), ("券", "领|券|劵"), ("加购", "加购|加车|购物车"), ("拍", "拍|下单|购买"),
+                ("淘金币", "淘金币"))
+_NAME_RE = re.compile(r"[\u4e00-\u9fffA-Za-z0-9]{4,}")
+
+
+def _check_link_places(body, source_text):
+    """链接要放对位置：AI 写在某个链接前面的步骤 / 商品名，原文里这个链接前面（到上一个链接为止）也得有。
+    能拦住「凑单」挂错链接、商品名和链接对不上、几个链接堆在最后这类问题。"""
+    # 原文里每个链接前面那一段文字（上一个链接之后到这个链接之前）
+    before, last = {}, 0
+    for m in TOKEN_RE.finditer(source_text):
+        if m.group(0).startswith("〔链接"):
+            before[m.group(0)] = source_text[last:m.start()].replace(" ", "").replace("劵", "券")
+            last = m.end()
+    lines = [ln.strip() for ln in body.split("\n") if ln.strip()]
+    for i, line in enumerate(lines):
+        if ITEM_MARK_RE.match(line):
+            nxt = lines[i + 1] if i + 1 < len(lines) else ""
+            if not nxt.startswith("〔链接"):
+                return f"商品「{ITEM_MARK_RE.sub('', line)[:10]}」下面没紧跟链接"
+        tok = TOKEN_RE.fullmatch(line)
+        if not tok or not line.startswith("〔链接") or i == 0:
+            continue
+        prev = lines[i - 1]
+        seg = before.get(line, "")
+        if ITEM_MARK_RE.match(prev):
+            name = _NAME_RE.search(ITEM_MARK_RE.sub("", prev).replace(" ", ""))
+            if name and name.group(0)[:4] not in seg:
+                return f"商品「{name.group(0)[:10]}」和它下面的链接对不上"
+        elif STEP_MARK_RE.match(prev):
+            step = STEP_MARK_RE.sub("", prev).replace("劵", "券")
+            if re.fullmatch(r"\s*(?:下单|购买|去购买)\s*", step):
+                continue   # 「▶ 下单」是提示词允许补的
+            # 只看原文里紧挨在链接前面的几个字：「领取消费券后实付77元。下单：〔链接1〕」这个链接是下单的，不是领券的
+            near = seg.strip()[-15:]
+            for word, need in _ACTION_NEED:
+                if word in step and not re.search(need, near):
+                    return f"步骤「{step[:10]}」挂错了链接"
+    return ""
+
+
+# AI 排版结果里行首的标记：▶ 操作步骤，■ 商品名（多个商品时分段）。AI 自己写的编号去掉，由程序统一编
+STEP_MARK_RE = re.compile(r"^\s*[▶►▷]\s*(?:[①-⑳]|\d{1,2}[.、．)）])?\s*")
+ITEM_MARK_RE = re.compile(r"^\s*[■◆]\s*")
+
+
 def render_ai_body(s, body, tokens, links):
-    """AI 排好的正文 → 消息行。文字部分做发出前替换；原帖口令所在的那行整行原样（不替换，免得口令失效）。"""
+    """AI 排好的正文 → 消息行。文字部分做发出前替换；原帖口令所在的那行整行原样（不替换，免得口令失效）。
+    ▶ 开头的行是步骤（"step"，口令在里面时是 "step_code"），■ 开头的行是商品名（"item"）。"""
     rows = []
     for raw_line in body.split("\n"):
-        buf, has_tkl = "", False
+        kind_text = "text"
+        if STEP_MARK_RE.match(raw_line):
+            kind_text, raw_line = "step", STEP_MARK_RE.sub("", raw_line, count=1)
+        elif ITEM_MARK_RE.match(raw_line):
+            kind_text, raw_line = "item", ITEM_MARK_RE.sub("", raw_line, count=1)
+        buf, has_tkl, first = "", False, True
+
+        def flush():
+            nonlocal buf, has_tkl, first
+            text = buf.strip()
+            if text:
+                kind = kind_text if first else "text"   # 一行被链接切开时，只有开头那段算步骤 / 商品名
+                if has_tkl:
+                    rows.append(("step_code" if kind == "step" else "code", text))
+                else:
+                    rows.append((kind, obfuscate(s, text)))
+                first = False
+            buf, has_tkl = "", False
+
         for piece in re.split(f"({TOKEN_RE.pattern})", raw_line):
             if not piece:
                 continue
@@ -111,15 +202,88 @@ def render_ai_body(s, body, tokens, links):
                     buf += value
                     has_tkl = True
                     continue
-                if buf.strip():
-                    rows.append(("code", buf.strip()) if has_tkl else ("text", obfuscate(s, buf.strip())))
-                buf, has_tkl = "", False
+                flush()
+                first = False
                 rows.extend(link_lines(links[value]))
             else:
                 buf += piece
-        if buf.strip():
-            rows.append(("code", buf.strip()) if has_tkl else ("text", obfuscate(s, buf.strip())))
+        flush()
     return rows
+
+
+# 一句话里出现这些动作，算一个操作步骤（领券、下单、加购……）
+STEP_WORD_RE = re.compile(r"领.{0,10}?[券劵]|领取|抢[券劵]|下单|下箪|加购|加车|凑单|拍\d*件|拍下|拍：|^拍|付款|付定|复制.{0,6}口令|入口")
+# 原帖自己编了号的行（1️⃣ ② 3. 4、）也算步骤，编号去掉由程序重编
+NUMBERED_RE = re.compile(r"^\s*(?:\d\ufe0f?\u20e3|[①-⑳]|\d{1,2}[.、．)）])\s*")
+
+
+def mark_inline_steps(rows):
+    """程序排版（AI 没开或不合格）时整理结构：
+    - 原帖自己编了号的行、以及紧挨在链接前面写着「领券 / 下单 / 加购 / 拍」这类动作的短句 → 步骤（编号加粗）；
+    - 链接前面的其他文字（通常是「商品名 + 价格」）：一帖有好几个链接时合成一行商品名（◆ 加粗），
+      只有一个链接时照常显示，链接前补一步「下单」；
+    - 链接后面、下一个链接之前的说明照常显示。"""
+    rows = list(rows)
+    n_links = sum(1 for k, _ in rows if k == "url")
+    out, block = [], []          # block：上一个链接之后攒下的文字行
+
+    def flush_block(before_link):
+        nonlocal block
+        if not block:
+            if before_link and n_links == 1:
+                out.append(("step", "下单"))
+            return
+        if before_link:
+            *intro, last = block
+            if STEP_WORD_RE.search(last[1]) and len(last[1]) <= 30:
+                out.extend(intro)
+                out.append(("step", last[1].rstrip("：: ")))
+            elif n_links > 1:
+                out.append(("item", " ".join(v for _, v in block)))
+            else:
+                out.extend(block)
+                out.append(("step", "下单"))
+        else:
+            out.extend(block)
+        block = []
+
+    for kind, value in rows:
+        if kind == "text" and NUMBERED_RE.match(value) and len(value) <= 60:
+            flush_block(False)
+            out.append(("step", NUMBERED_RE.sub("", value, count=1).rstrip("：: ")))
+        elif kind == "text":
+            block.append((kind, value))
+        elif kind == "url":
+            flush_block(True)
+            out.append((kind, value))
+        else:   # 口令行：前面是步骤就跟着步骤，不然自成一步
+            if block and STEP_WORD_RE.search(block[-1][1]) and len(block[-1][1]) <= 30:
+                flush_block(True)
+                if out and out[-1][0] == "step" and out[-1][1] == "下单":
+                    out.pop()
+            else:
+                flush_block(False)
+            out.append((kind, value))
+    flush_block(False)
+    return out
+
+
+def number_steps(rows):
+    """步骤按顺序编上 ①②③（每个商品段重新从 ① 开始）。返回新的行列表，步骤行的内容是 (编号, 文字)。"""
+    out, n = [], 0
+    for kind, value in rows:
+        if kind == "item":
+            n = 0
+        if kind in ("step", "step_code"):
+            n += 1
+            out.append((kind, (_circled(n), value)))
+        else:
+            out.append((kind, value))
+    return out
+
+
+def _circled(n):
+    return chr(0x2460 + n - 1) if 1 <= n <= 20 else f"{n}."
 
 
 # ---------------- 程序排版 ----------------
@@ -130,11 +294,13 @@ def render_inline(s, raw, title, links):
     rows, buf, used, has_tkl = [], "", set(), False
 
     def flush():
+        """把攒下的文字按原文的换行拆成多行（原帖网页里的正文有换行，列表接口的没有）。"""
         nonlocal buf, has_tkl
-        text = drop_title_echo(buf, title) if not rows else buf
-        text = cut(tidy(text), SEGMENT_LIMIT)
-        if text:
-            rows.append(("code" if has_tkl else "text", text))
+        for i, line in enumerate(buf.split("\n")):
+            text = drop_title_echo(line, title) if not rows and i == 0 else line
+            text = cut(tidy(text), SEGMENT_LIMIT)
+            if text:
+                rows.append(("code" if has_tkl and TKL_TEXT_RE.search(text) else "text", text))
         buf, has_tkl = "", False
 
     for kind, value in segment(raw):
@@ -176,10 +342,19 @@ def md_link(url):
 
 
 def to_markdown(title_line, rows, images):
-    """标题加粗 + 正文 + 图片（同一行并排）。images: [(url, 宽, 高)]，宽高是显示尺寸。"""
+    """标题加粗 + 正文 + 图片（同一行并排）。images: [(url, 宽, 高)]，宽高是显示尺寸。
+    步骤「**① 领券**」、商品名「**◆ 商品**」加粗顶格，前面空一行；口令所在的行原样不转义，保证能复制。"""
     lines = [f"**{md_escape(title_line)}**"]
-    for kind, value in rows:
-        if kind == "url":
+    for kind, value in number_steps(rows):
+        if kind in ("step", "step_code", "item") and lines[-1] != "":
+            lines.append("")
+        if kind == "step":
+            lines.append(f"**{value[0]} {md_escape(value[1])}**")
+        elif kind == "step_code":
+            lines.append(f"**{value[0]}** {value[1]}")
+        elif kind == "item":
+            lines.append(f"**◆ {md_escape(value)}**")
+        elif kind == "url":
             lines.append(md_link(value))
         elif kind == "code":
             lines.append(value)

@@ -49,7 +49,7 @@ class PollSource:
         """cursor 是上次记录的进度（首次运行为 None），返回之后的新内容。"""
         raise NotImplementedError
 
-    async def fetch_images(self, svc, item) -> list[str]:
-        """原帖里的图片。列表接口一般不带图，只对要发出去的线报才调用（通常要再请求一次详情页）。
-        来源没有办法取图时返回 item.images。"""
-        return list(item.images)
+    async def fetch_detail(self, svc, item) -> tuple[str | None, list[str]]:
+        """原帖详情：(正文, 图片)。列表接口给的正文常常不完整（没换行、链接和文字粘在一起），也不带图，
+        只对要发出去的线报才调用（通常要再请求一次详情页）。拿不到更好的正文时返回 None，沿用 item.text。"""
+        return None, list(item.images)

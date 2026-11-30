@@ -16,10 +16,13 @@ def jd_candidates(link):
             seg.split(".")[0].rstrip("0123456789"),
             re.sub(r"-\d+$", "", seg).rstrip("0123456789"),
             seg.rstrip("0123456789"),
+            # 短码一般 7 位（少数 8 位）；正文没换行时会粘上下一行的英文（mazjpJo + pidan → mazjpJopidan）
+            seg[:7] if len(seg) > 8 else "",
+            seg[:8] if len(seg) > 8 else "",
         ):
             if cand and base + cand not in cands:
                 cands.append(base + cand)
-    return cands[:3]
+    return cands[:4]
 
 
 async def convert_jd(http, s, link):
