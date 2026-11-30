@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from ..log import log
 from .context import Halt, PostContext, Skip
 from .steps import (
-    AIReview, ConvertLinks, Dedupe, Layout, MatchRules, Normalize, PostImages, QualityGate, Render, RequireTarget,
+    AffFilter, AIReview, ConvertLinks, Dedupe, Layout, MatchRules, Normalize, PostImages, QualityGate, Render, RequireTarget,
     Roundup, SendToGroup,
 )
 
@@ -13,6 +13,7 @@ DEFAULT_STEPS = [
     Normalize(),      # 变体写法还原成本字（亓→元 等）
     MatchRules(),     # 规则匹配，决定发不发、用什么标签
     RequireTarget(),  # 目标群还没捕获就先停
+    AffFilter(),      # 带别人邀请码 / aff 链接的不发
     QualityGate(),    # 纯文字、太单薄的不发
     Dedupe(),         # 和最近发过的标题相似就不发
     AIReview(),       # AI 审核（按规则开关；放在转链前，被拒的不浪费转链调用）

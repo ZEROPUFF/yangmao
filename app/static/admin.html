@@ -1513,6 +1513,46 @@
 
             <div class="card">
               <div class="card-h">
+                <h2>别人的邀请链接<span class="sub">原帖带着别人的邀请码、推广链接时整条不发。只介绍「邀请好友各得一杯」玩法、没贴别人链接的照常发；京东淘宝链接会换成自己的，不检查</span>
+                </h2>
+                <label class="sw"><input type="checkbox" v-model="ui.aff_filter.enabled"><span class="tr"></span><span
+                    class="t">{{ ui.aff_filter.enabled ? '已开启' : '已关闭' }}</span></label>
+              </div>
+              <div class="card-b" v-if="ui.aff_filter.enabled">
+                <div class="field">
+                  <div class="row" style="justify-content:space-between;margin-bottom:6px">
+                    <label class="lbl" style="margin:0">链接参数名（{{ splitList(ui._affParams).length }}
+                      个，出现任意一个且有值就拦，不区分大小写）</label>
+                    <button class="icon-btn" @click="ui._affParams = defaults.aff_params.join('，')">恢复默认</button>
+                  </div>
+                  <textarea v-model="ui._affParams" rows="3" spellcheck="false"></textarea>
+                  <div class="hint">例如 inviteCode、inviter、aff。用逗号分隔</div>
+                </div>
+                <div class="grid" style="margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+                  <div class="field">
+                    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+                      <label class="lbl" style="margin:0">链接里出现就拦（每行一条，正则）</label>
+                      <button class="icon-btn" @click="ui._affUrl = defaults.aff_url_patterns.join('\n')">恢复默认</button>
+                    </div>
+                    <textarea v-model="ui._affUrl" rows="4" spellcheck="false"
+                      style="font-family:Consolas,'Courier New',monospace;font-size:12.5px"></textarea>
+                  </div>
+                  <div class="field">
+                    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+                      <label class="lbl" style="margin:0">正文里出现就拦（每行一条，正则）</label>
+                      <button class="icon-btn"
+                        @click="ui._affText = defaults.aff_text_patterns.join('\n')">恢复默认</button>
+                    </div>
+                    <textarea v-model="ui._affText" rows="4" spellcheck="false"
+                      style="font-family:Consolas,'Courier New',monospace;font-size:12.5px"></textarea>
+                  </div>
+                </div>
+                <div class="hint">被拦下的会出现在概览「最近处理记录 › 内容过滤」里，写明是哪个链接或哪句话。</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
                 <h2>文字替换</h2>
               </div>
               <div class="card-b">
@@ -1756,6 +1796,9 @@
         u._norm = mapRows(s.text_replace.normalize_map);
         u._obf = mapRows(s.text_replace.obfuscate_map);
         u._noise = (s.noise_filter.patterns || []).join('\n');
+        u._affParams = (s.aff_filter.url_params || []).join('，');
+        u._affUrl = (s.aff_filter.url_patterns || []).join('\n');
+        u._affText = (s.aff_filter.text_patterns || []).join('\n');
         return u;
       }
 
@@ -1783,6 +1826,9 @@
         s.text_replace.normalize_map = Object.fromEntries(u._norm.filter(r => r.k).map(r => [r.k, r.v]));
         s.text_replace.obfuscate_map = Object.fromEntries(u._obf.filter(r => r.k).map(r => [r.k, r.v]));
         s.noise_filter.patterns = String(u._noise || '').split('\n').map(x => x.trim()).filter(Boolean);
+        s.aff_filter.url_params = splitList(u._affParams);
+        s.aff_filter.url_patterns = String(u._affUrl || '').split('\n').map(x => x.trim()).filter(Boolean);
+        s.aff_filter.text_patterns = String(u._affText || '').split('\n').map(x => x.trim()).filter(Boolean);
         return s;
       }
 
@@ -1801,7 +1847,7 @@
           const ui = ref(null);
           const baseline = ref('');
           const serverWarnings = ref([]);
-          const defaults = reactive({ review_prompt: '', layout_prompt: '', normalize_map: {}, obfuscate_map: {}, noise_patterns: [] });
+          const defaults = reactive({ review_prompt: '', layout_prompt: '', normalize_map: {}, obfuscate_map: {}, noise_patterns: [], aff_params: [], aff_url_patterns: [], aff_text_patterns: [] });
           const saveErrors = ref([]);
           const busy = reactive({ save: false, poll: false, push: false, conv: false, trial: false });
           let savedSettings = null;
@@ -1874,13 +1920,13 @@
           const codeCls = (c) => c === 'sent' ? 'ok' : (['ai_reject', 'duplicate'].includes(c) ? 'warn' : (['no_target', 'send_failed', 'ai_error'].includes(c) ? 'bad' : ''));
           const n = (...codes) => codes.reduce((a, c) => a + ((st.counters || {})[c] || 0), 0);
           const GROUPS = {
-            all: null, sent: ['sent'], filtered: ['text_only', 'thin', 'roundup'], duplicate: ['duplicate'],
+            all: null, sent: ['sent'], filtered: ['text_only', 'thin', 'roundup', 'aff'], duplicate: ['duplicate'],
             ai: ['ai_reject', 'ai_error'], problem: ['no_target', 'send_failed'],
           };
           const flow = computed(() => [
             { id: 'fetched', filter: '', label: '拉到新线报', n: st.fetched || 0 },
             { id: 'all', label: '命中规则', n: (st.fetched || 0) - n('no_rule'), cls: '' },
-            { id: 'filtered', label: '内容过滤掉', n: n('text_only', 'thin', 'roundup') },
+            { id: 'filtered', label: '内容过滤掉', n: n('text_only', 'thin', 'roundup', 'aff') },
             { id: 'duplicate', label: '重复跳过', n: n('duplicate'), cls: 'warn' },
             { id: 'ai', label: 'AI 拒绝', n: n('ai_reject', 'ai_error'), cls: 'warn' },
             { id: 'sent', label: '已发送', n: n('sent'), cls: 'ok' },

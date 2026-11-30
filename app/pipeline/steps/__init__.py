@@ -1,5 +1,6 @@
 """流水线步骤，每个文件一个。执行顺序见 pipeline/runner.py 的 DEFAULT_STEPS。"""
 
+from .aff_filter import AffFilter
 from .ai_review import AIReview
 from .convert_links import ConvertLinks
 from .dedupe import Dedupe
@@ -14,6 +15,6 @@ from .roundup import Roundup
 from .send import SendToGroup
 
 __all__ = [
-    "AIReview", "ConvertLinks", "Dedupe", "Layout", "MatchRules", "Normalize", "PostImages", "QualityGate",
+    "AffFilter", "AIReview", "ConvertLinks", "Dedupe", "Layout", "MatchRules", "Normalize", "PostImages", "QualityGate",
     "Render", "RequireTarget", "Roundup", "SendToGroup",
 ]

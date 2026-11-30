@@ -29,6 +29,7 @@ OUTCOME_LABELS = {
     "no_rule": "未命中规则",
     "text_only": "纯文字跳过",
     "thin": "内容太单薄",
+    "aff": "别人的邀请链接",
     "duplicate": "重复跳过",
     "ai_reject": "AI 拒绝",
     "ai_error": "AI 出错跳过",

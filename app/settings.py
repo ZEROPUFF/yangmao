@@ -68,8 +68,10 @@ class AIProfile(_Model):
 
 DEFAULT_REVIEW_PROMPT = (
     "你是QQ线报群的审核员，判断这条线报值不值得转发到群里。"
-    "值得转发：普通人看了能直接去参与或购买的优惠、活动、福利。"
-    "不转发：提问求助、吐槽闲聊、晒单、经验讨论、广告引流、明显已结束的活动、看不懂在说什么的内容。"
+    "值得转发：普通人看了自己一个人就能直接去参与或购买的优惠、活动、福利。"
+    "不转发：提问求助、吐槽闲聊、晒单、经验讨论、广告引流、明显已结束的活动、看不懂在说什么的内容；"
+    "以及要靠拉别人才能拿到好处的——邀请好友、拉新用户、助力、砍一刀、组队、互助、互点，"
+    "包括「邀请人和被邀请人各得一份」这类活动，和让大家交换邀请码、互相助力的互助帖。"
 )
 
 # v3.1 之前的排版提示词（不支持占位符），配置里还是这段的会自动换成新的
@@ -164,6 +166,56 @@ class NoiseFilterConfig(_Model):
         return out
 
 
+# 别人的邀请 / 推广链接：链接参数名（不区分大小写），出现任意一个且有值就算
+DEFAULT_AFF_PARAMS = [
+    "inviteCode", "invite_code", "inviter", "inviterId", "inviter_id", "inviteUid", "invite_uid",
+    "invitationCode", "invitation_code", "aff", "affid", "aff_id", "aff_code",
+    "referralCode", "referral_code", "referrer", "ref_code", "refcode", "refer_code",
+    "shareUid", "share_uid", "sharerId", "sharer_id", "fromUid", "from_uid",
+    "recommendCode", "recommend_code", "tjcode", "promoterId", "promoter_id", "eleUid", "fissionCode",
+]
+# 链接里出现就算（正则，匹配整个链接）
+DEFAULT_AFF_URL_PATTERNS = [
+    r"/invited?(?:[/?#]|$)",   # 邀请落地页，例如 …/pro-trial/invited?inviteCode=…
+    r"[-/]fission[-/]",         # 「裂变」拉新页面
+]
+# 正文里出现就算（正则）：明确是在推自己的邀请码 / 链接
+DEFAULT_AFF_TEXT_PATTERNS = [
+    r"(?:填|输入|填写|用|我的)\s*(?:邀请码|推荐码|邀请口令)\s*[:：]?\s*[A-Za-z0-9]{4,}",
+    r"(?:用|点|打开|走)\s*我的\s*(?:邀请|推荐|专属)?\s*链接",
+    r"扫\s*我的\s*(?:码|二维码|组队码)",
+    r"我的组队码",
+]
+
+
+class AffFilterConfig(_Model):
+    """原帖里带着别人的邀请码 / 推广链接时，整条不发。京东淘宝链接会换成自己的推广链接，不在此列。"""
+    enabled: bool = True
+    url_params: list[str] = Field(default_factory=lambda: list(DEFAULT_AFF_PARAMS))
+    url_patterns: list[str] = Field(default_factory=lambda: list(DEFAULT_AFF_URL_PATTERNS))
+    text_patterns: list[str] = Field(default_factory=lambda: list(DEFAULT_AFF_TEXT_PATTERNS))
+
+    @field_validator("url_patterns", "text_patterns")
+    @classmethod
+    def _check_regex(cls, v):
+        out = []
+        for i, p in enumerate(v):
+            p = str(p).strip()
+            if not p:
+                continue
+            try:
+                re.compile(p)
+            except re.error as e:
+                raise ValueError(f"第 {i + 1} 条不是合法的正则表达式：{e}") from e
+            out.append(p)
+        return out
+
+    @field_validator("url_params")
+    @classmethod
+    def _clean_params(cls, v):
+        return [str(x).strip() for x in v if str(x).strip()]
+
+
 class TextReplaceConfig(_Model):
     normalize: bool = True
     normalize_map: dict[str, str] = Field(default_factory=lambda: dict(DEFAULT_NORMALIZE_MAP))
@@ -230,6 +282,8 @@ class Settings(_Model):
     ai_layout: AILayoutConfig = Field(default_factory=AILayoutConfig)
     # 正文清理（删掉版规、自动提示这类套话）
     noise_filter: NoiseFilterConfig = Field(default_factory=NoiseFilterConfig)
+    # 别人的邀请 / aff 链接：带了就整条不发
+    aff_filter: AffFilterConfig = Field(default_factory=AffFilterConfig)
     # 文字替换（变体还原 / 发出前替换）
     text_replace: TextReplaceConfig = Field(default_factory=TextReplaceConfig)
     # 去重
