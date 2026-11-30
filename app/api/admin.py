@@ -118,6 +118,9 @@ def config_warnings(s: Settings) -> list[str]:
         out.append(f"AI 审核的默认接口「{s.ai_review.profile}」不存在")
     if s.enable_ai_layout and s.ai_layout.profile not in names:
         out.append(f"AI 排版的接口「{s.ai_layout.profile}」不存在")
+    fb = s.ai_layout.fallback_profile.strip()
+    if s.enable_ai_layout and fb and fb not in names:
+        out.append(f"AI 排版的兜底接口「{fb}」不存在")
     for r in s.rules:
         if r.ai_review.enabled and r.ai_review.profile and r.ai_review.profile not in names:
             out.append(f"规则「{r.name}」的 AI 审核接口「{r.ai_review.profile}」不存在")

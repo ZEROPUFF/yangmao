@@ -109,6 +109,8 @@ class AIReviewConfig(_Model):
 
 class AILayoutConfig(_Model):
     profile: str = "layout"
+    # 兜底接口：主接口出错、超时或结果不合格时，用这套再排一次；留空不兜底
+    fallback_profile: str = ""
     prompt: str = DEFAULT_LAYOUT_PROMPT
 
 
