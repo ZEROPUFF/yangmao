@@ -514,6 +514,48 @@ textarea.mono {
   overflow-x: auto
 }
 
+/* 概览顶部：一行状态 + 一行压扁的处理流程 */
+.card.summary {
+  padding: 8px 14px 6px
+}
+
+.mini-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 0 4px 6px;
+  border-bottom: 1px solid var(--line2);
+  margin-bottom: 4px
+}
+
+.mini-stats b {
+  color: var(--ink);
+  font-weight: 600;
+  margin-left: 4px
+}
+
+.mini-stats b.ok {
+  color: var(--ok)
+}
+
+.mini-stats b.bad {
+  color: var(--bad)
+}
+
+.flow.compact .st {
+  padding: 2px 6px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px
+}
+
+.flow.compact .st .n {
+  font-size: 16px
+}
+
 .flow .st {
   flex: 1;
   min-width: 92px;

@@ -68,31 +68,15 @@ async function testPush() {
     </el-alert>
     <el-alert v-if="st.last_error" type="error" :closable="false" show-icon :title="'最近一次拉取出错：' + st.last_error" style="margin-bottom:12px;flex:none" />
 
-    <div class="stats">
-      <div class="stat">
-        <div class="k">QQ 机器人</div>
-        <div class="v" :class="st.ws_online ? 'ok' : 'bad'">{{ st.ws_online ? '在线' : '离线' }}</div>
-        <div class="s">AppID {{ st.app_id || '未填' }}</div>
+    <!-- 状态和处理流程压成一条，省出高度给下面的记录列表 -->
+    <div class="card summary">
+      <div class="mini-stats">
+        <span :title="'AppID ' + (st.app_id || '未填')">QQ 机器人 <b :class="st.ws_online ? 'ok' : 'bad'">{{ st.ws_online ? '在线' : '离线' }}</b></span>
+        <span :title="st.group_openid_set ? '消息会发到这个群' : '把机器人拉进群并 @ 它一次'">目标群 <b :class="st.group_openid_set ? 'ok' : 'bad'">{{ st.group_openid_set ? '已捕获' : '未捕获' }}</b></span>
+        <span :title="'线报酷进度 ID ' + st.seen_id">上次拉取 <b>{{ ago(st.last_poll_at, st.now) }}</b></span>
+        <span :title="'启动于 ' + fmtTime(st.started_at)">已运行 <b>{{ duration(st.now - st.started_at) }}</b></span>
       </div>
-      <div class="stat">
-        <div class="k">目标群</div>
-        <div class="v" :class="st.group_openid_set ? 'ok' : 'bad'">{{ st.group_openid_set ? '已捕获' : '未捕获' }}</div>
-        <div class="s">{{ st.group_openid_set ? '消息会发到这个群' : '把机器人拉进群并 @ 它一次' }}</div>
-      </div>
-      <div class="stat">
-        <div class="k">上次拉取</div>
-        <div class="v">{{ ago(st.last_poll_at, st.now) }}</div>
-        <div class="s">线报酷进度 ID {{ st.seen_id }}</div>
-      </div>
-      <div class="stat">
-        <div class="k">已运行</div>
-        <div class="v">{{ duration(st.now - st.started_at) }}</div>
-        <div class="s">启动于 {{ fmtTime(st.started_at) }}</div>
-      </div>
-    </div>
-
-    <Card title="处理流程" sub="每条新线报依次经过下面这些环节，点数字查看对应的记录；「未命中规则」的只计数，不进记录列表">
-      <div class="flow">
+      <div class="flow compact" title="每条新线报依次经过这些环节，点数字查看对应的记录；「未命中规则」的只计数，不进记录列表">
         <template v-for="(f, i) in flow" :key="f.label">
           <div class="ar" v-if="i">›</div>
           <div class="st" :class="[f.cls, { on: f.id && recFilter === f.id, static: !f.id }]" @click="f.id && (recFilter = f.id)">
@@ -101,7 +85,7 @@ async function testPush() {
           </div>
         </template>
       </div>
-    </Card>
+    </div>
 
     <Card title="最近处理记录" :sub="filtered.length + ' 条，点一条看发出的消息'" no-body fill>
       <template #actions>
