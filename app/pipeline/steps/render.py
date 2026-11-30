@@ -1,4 +1,5 @@
 from ..context import Step
+from ..replace import obfuscate
 
 
 def link_lines(links, images=None):
@@ -16,7 +17,7 @@ def link_lines(links, images=None):
 
 class Render(Step):
     """组装最终消息。主产品在前（链接/口令 + 主图），凑单推荐在后单独成段、不配图——
-    凑单品的图混进来会让人误以为那才是主产品。"""
+    凑单品的图混进来会让人误以为那才是主产品。最后按 text_replace.obfuscate_map 替换文字。"""
 
     name = "render"
 
@@ -27,9 +28,10 @@ class Render(Step):
         main_lines = link_lines(ctx.main_links, images)
         filler_lines = link_lines(ctx.filler_links)
 
-        lines = [f"【{label}】{ctx.item.title}"]
+        # 文字替换只作用于标题和正文；链接行、口令行整行原样，避免口令失效
+        lines = [obfuscate(s, f"【{label}】{ctx.item.title}")]
         if ctx.prose:
-            lines.append(ctx.prose)
+            lines.append(obfuscate(s, ctx.prose))
         lines.extend(main_lines)
         if filler_lines:
             if not ctx.is_roundup:

@@ -35,6 +35,7 @@ class XianbaoFunSource(PollSource):
             title=(it.get("title") or "").strip(),
             text=it.get("excerpt") or "",
             cursor=str(it["id"]),
+            category=((it.get("category") or {}).get("name") or "") if isinstance(it.get("category"), dict) else "",
             url=it.get("url"),
             raw=it,
         )

@@ -2,6 +2,7 @@
 
 - 加配置项：在 Settings 里加一个字段并给默认值，旧的 config.json 不用改。
 - 规则(rules)和来源(sources)都是列表，每一项的结构见 Rule / SourceConfig。
+- AI 接口写在 ai_profiles 里（名字随意），ai_review / ai_layout 按名字引用。
 - 程序运行中手动改了 config.json 也会生效（按文件修改时间自动重新读取）。
 """
 
@@ -9,6 +10,7 @@ import json
 import os
 import shutil
 import threading
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -22,9 +24,19 @@ class _Model(BaseModel):
 
 
 class RuleMatch(_Model):
-    any_keywords: list[str] = Field(default_factory=list)   # 命中任意一个即可
-    none_keywords: list[str] = Field(default_factory=list)  # 出现任意一个就不命中
+    scope: Literal["title", "all"] = "all"                  # 关键词在哪里找：title=只看标题，all=标题+正文
+    any_keywords: list[str] = Field(default_factory=list)   # 命中任意一个即可；留空 = 不按关键词筛
+    none_keywords: list[str] = Field(default_factory=list)  # 出现任意一个就不命中（范围同 scope）
     sources: list[str] = Field(default_factory=list)        # 只对这些来源 id 生效；空 = 所有来源
+    categories: list[str] = Field(default_factory=list)          # 只要这些分类；空 = 不限
+    exclude_categories: list[str] = Field(default_factory=list)  # 排除这些分类
+    max_price: float | None = None  # 标题里的价格不超过这个数才命中；标题没写价格的不命中
+
+
+class RuleAIReview(_Model):
+    enabled: bool = False      # 这条规则命中的线报要不要过 AI 审核（还需全局 ai_review.enabled 打开）
+    profile: str = ""          # 用哪套 AI 接口；留空用全局 ai_review.profile
+    prompt: str = ""           # 审核标准；留空用全局 ai_review.prompt
 
 
 class Rule(_Model):
@@ -32,10 +44,76 @@ class Rule(_Model):
     enabled: bool = True
     label: str = ""  # 消息开头【】里的文字，留空用 name
     match: RuleMatch = Field(default_factory=RuleMatch)
+    allow_text_only: bool | None = None  # 没链接/口令的纯文字帖发不发；留空跟随全局 skip_no_action
+    ai_review: RuleAIReview = Field(default_factory=RuleAIReview)
 
     @property
     def display_label(self):
         return self.label or self.name
+
+
+class AIProfile(_Model):
+    """一套 OpenAI 兼容接口。审核、排版各自引用一套，可以相同也可以不同。"""
+    base_url: str = ""
+    model: str = ""
+    api_key: str = ""
+    timeout: float = 25
+    temperature: float = 0.3
+
+    @property
+    def usable(self):
+        return bool(self.base_url.strip() and self.model.strip() and self.api_key.strip())
+
+
+DEFAULT_REVIEW_PROMPT = (
+    "你是QQ线报群的审核员，判断这条线报值不值得转发到群里。"
+    "值得转发：普通人看了能直接去参与或购买的优惠、活动、福利。"
+    "不转发：提问求助、吐槽闲聊、晒单、经验讨论、广告引流、明显已结束的活动、看不懂在说什么的内容。"
+)
+
+DEFAULT_LAYOUT_PROMPT = (
+    "你是QQ群线报排版助手。把给定的线报正文整理成干净易读的群消息正文："
+    "保留所有价格、优惠力度、规格、领取步骤等关键信息，数字和金额一字不改；"
+    "删掉重复出现的标题、口水话、乱码和无意义符号；"
+    "不要添加原文没有的信息，不要输出链接、不要输出口令、不要用Markdown；"
+    "控制在150字以内，可自然分行。"
+)
+
+
+class AIReviewConfig(_Model):
+    enabled: bool = False                      # 总开关；关掉后所有规则都不审核
+    profile: str = "review"                    # 默认用哪套 AI 接口
+    on_error: Literal["pass", "skip"] = "pass"  # AI 出错/超时/格式不对时：pass=放行，skip=不发
+    prompt: str = DEFAULT_REVIEW_PROMPT        # 默认审核标准，规则可以单独覆盖
+    max_chars: int = 1500                      # 送给 AI 的正文最多多少字
+    retries: int = 1                           # 出错后重试几次，都失败才按 on_error 处理
+
+
+class AILayoutConfig(_Model):
+    profile: str = "layout"
+    prompt: str = DEFAULT_LAYOUT_PROMPT
+
+
+# 原帖里见过的变体写法 → 本字（收进来时还原，规则和价格识别才认得）
+# 「卷」「圆」不在这里：原帖里绝大多数是卷纸、汤圆、圆领这类正常用法
+DEFAULT_NORMALIZE_MAP = {
+    "亓": "元", "忦": "价", "劵": "券", "倦": "券", "荳": "豆", "箪": "单", "単": "单",
+    "兔箪": "免单", "兔单": "免单", "红苞": "红包", "红'苞": "红包", "苞邮": "包邮", "苞.邮": "包邮",
+    "`": "",
+}
+
+# 本字 → 变体写法（发出去前替换）。链接和口令不会被替换。
+DEFAULT_OBFUSCATE_MAP = {
+    "元": "亓", "价": "忦", "券": "劵", "京豆": "京荳",
+    "红包": "红苞", "包邮": "苞邮", "免单": "兔箪", "下单": "下箪",
+}
+
+
+class TextReplaceConfig(_Model):
+    normalize: bool = True
+    normalize_map: dict[str, str] = Field(default_factory=lambda: dict(DEFAULT_NORMALIZE_MAP))
+    obfuscate: bool = True
+    obfuscate_map: dict[str, str] = Field(default_factory=lambda: dict(DEFAULT_OBFUSCATE_MAP))
 
 
 class SourceConfig(_Model):
@@ -50,6 +128,12 @@ DEFAULT_RULES = [
     {"name": "号卡情报", "match": {"any_keywords": ["话费", "流量", "套餐", "中国移动", "中国电信", "中国联通", "广电"]}},
     {"name": "福利线报", "match": {"any_keywords": ["免费", "VPS", "域名", "红包", "AI额度"]}},
 ]
+
+DEFAULT_LAYOUT_PROFILE = {
+    "base_url": "https://api.tokenrouter.com/v1",
+    "model": "deepseek/deepseek-v4.1-flash-1017-free",
+    "api_key": "",
+}
 
 DEFAULT_SOURCES = [
     {"id": "xianbao_fun", "type": "xianbao_fun", "name": "线报酷"},
@@ -79,11 +163,13 @@ class Settings(_Model):
     tb_link_mode: str = "tpwd"
     max_images_per_post: int = 3
     skip_no_action: bool = True
-    # AI 排版
+    # AI：接口配置（可以有多套），以及审核、排版各自用哪套
+    ai_profiles: dict[str, AIProfile] = Field(default_factory=lambda: {"layout": AIProfile(**DEFAULT_LAYOUT_PROFILE)})
+    ai_review: AIReviewConfig = Field(default_factory=AIReviewConfig)
     enable_ai_layout: bool = False
-    ai_base_url: str = "https://api.tokenrouter.com/v1"
-    ai_model: str = "deepseek/deepseek-v4.1-flash-1017-free"
-    ai_api_key: str = ""
+    ai_layout: AILayoutConfig = Field(default_factory=AILayoutConfig)
+    # 文字替换（变体还原 / 发出前替换）
+    text_replace: TextReplaceConfig = Field(default_factory=TextReplaceConfig)
     # 转链账号
     ztk_appkey: str = ""
     ztk_sid_tb: str = ""
@@ -111,6 +197,16 @@ def _migrate(raw):
     if "xianbao_groups" in raw:
         raw.pop("xianbao_groups")
         changed = True
+    # v3.0 的单套 AI 配置（ai_base_url / ai_model / ai_api_key）→ ai_profiles.layout
+    legacy_ai = {k: raw.pop(k) for k in ("ai_base_url", "ai_model", "ai_api_key") if k in raw}
+    if legacy_ai:
+        changed = True
+        if "ai_profiles" not in raw:
+            raw["ai_profiles"] = {"layout": {
+                "base_url": legacy_ai.get("ai_base_url") or DEFAULT_LAYOUT_PROFILE["base_url"],
+                "model": legacy_ai.get("ai_model") or DEFAULT_LAYOUT_PROFILE["model"],
+                "api_key": legacy_ai.get("ai_api_key") or "",
+            }}
     return raw, changed
 
 
@@ -172,7 +268,7 @@ class ConfigStore:
         if changed and os.path.exists(self._path):
             shutil.copyfile(self._path, self._path + ".bak")
             self._write(settings)
-            log("config.json 已升级到新格式（关键词分组 → rules），原文件备份为 config.json.bak")
+            log("config.json 已升级到新格式，原文件备份为 config.json.bak")
         return settings
 
     def _fail(self, msg, strict):

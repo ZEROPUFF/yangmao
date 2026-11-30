@@ -67,6 +67,7 @@ app/
   pipeline/             处理流水线
     runner.py           步骤顺序（DEFAULT_STEPS）
     rules.py            规则匹配
+    replace.py          文字替换（变体还原 / 发出前替换）
     text.py             纯文本处理（正文清洗、链接提取等）
     steps/              每个步骤一个文件
   integrations/         外部接口：折淘客（京东 / 淘宝）、AI
@@ -80,23 +81,61 @@ app/
 
 ```json
 {
-  "name": "号卡情报",
+  "name": "羊毛福利",
   "enabled": true,
   "label": "",
+  "allow_text_only": true,
   "match": {
-    "any_keywords": ["话费", "流量"],
-    "none_keywords": ["已失效"],
+    "scope": "title",
+    "any_keywords": ["红包", "立减金"],
+    "none_keywords": ["已结束"],
+    "categories": [],
+    "exclude_categories": ["好单线报"],
+    "max_price": null,
     "sources": []
-  }
+  },
+  "ai_review": { "enabled": true, "profile": "", "prompt": "这条规则的审核标准……" }
 }
 ```
 
-- `any_keywords`：标题或正文包含任意一个就命中；
+- `scope`：关键词在哪里找，`title` 只看标题，`all` 标题加正文（旧规则默认 `all`）；
+- `any_keywords`：包含任意一个就命中；留空表示不按关键词筛；
 - `none_keywords`：包含任意一个就不命中；
+- `categories` / `exclude_categories`：只要 / 排除线报酷的这些分类（如「好单线报」「赚客吧」「微博线报」）；
+- `max_price`：标题里的价格不超过这个数才命中，标题没写价格的不命中；
 - `sources`：只对这些来源 id 生效，空表示所有来源；
-- `label`：消息开头【】里的文字，留空用 `name`。
+- `label`：消息开头【】里的文字，留空用 `name`；
+- `allow_text_only`：没有链接 / 口令的纯文字帖发不发，留空跟随全局「跳过纯文字帖」开关；
+- `ai_review`：这条规则要不要 AI 审核、用哪套 AI 接口、审核标准是什么（留空用全局设置）。
 
-管理台的「关键词分组」文本框改的是 `any_keywords`，保存时其他字段会保留。程序运行中直接改 config.json 也会自动生效。
+管理台的「关键词分组」文本框改的是 `any_keywords`，保存时其他字段会保留；没有关键词的规则（例如只按分类和价格筛的）不显示在文本框里，也不会被删掉。程序运行中直接改 config.json 也会自动生效。
+
+### AI 审核和排版
+
+AI 接口写在 `ai_profiles` 里，可以有多套，名字随意；`ai_review`（审核）和 `ai_layout`（排版）按名字引用：
+
+```json
+"ai_profiles": {
+  "review": { "base_url": "https://api.tokenrouter.com/v1", "model": "...", "api_key": "...", "timeout": 25 },
+  "layout": { "base_url": "https://api.runcrate.ai/v1", "model": "...", "api_key": "...", "timeout": 25 }
+},
+"ai_review": { "enabled": true, "profile": "review", "on_error": "pass", "retries": 1, "prompt": "默认审核标准" },
+"enable_ai_layout": false,
+"ai_layout": { "profile": "layout", "prompt": "排版要求" }
+```
+
+- 审核只对 `ai_review.enabled` 为 true 的规则生效，总开关在管理台「AI 审核与排版」里；
+- `on_error`：AI 出错、超时、回复格式不对时，`pass` 放行，`skip` 不发；出错会先重试 `retries` 次；
+- 被拒的线报会在日志里写明理由，方便调整审核标准。
+
+### 文字替换
+
+`text_replace` 里有两张表：
+
+- `normalize_map`：收进来时把原帖里的变体写法还原成本字（如「亓」→「元」），规则和价格识别才认得；
+- `obfuscate_map`：发出去前把本字换成变体（如「元」→「亓」「价」→「忦」）。只替换标题和正文，链接、口令所在的行不动。
+
+两张表都可以直接改，`normalize` / `obfuscate` 设为 false 可以分别关闭。
 
 ### 加一个新的线报来源
 

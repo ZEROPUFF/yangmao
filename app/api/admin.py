@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from ..integrations.convert import convert_one
 from ..log import clear_logs, log, read_logs
 from ..paths import ADMIN_HTML_PATH
+from ..pipeline.replace import obfuscate
 from ..pipeline.rules import clean_groups, merge_groups_into_rules, parse_groups_text, rules_as_groups
 from .util import get_svc, read_body
 
@@ -19,11 +20,10 @@ router = APIRouter()
 EDITABLE_KEYS = (
     "xianbao_poll_seconds", "push_key", "enable_convert", "enable_image",
     "enable_roundup", "roundup_min_links", "max_links_per_post", "min_prose_chars", "tb_link_mode",
-    "max_images_per_post", "skip_no_action",
-    "enable_ai_layout", "ai_base_url", "ai_model",
+    "max_images_per_post", "skip_no_action", "enable_ai_layout",
     "ztk_appkey", "ztk_sid_tb", "tb_pid", "jd_union_id", "app_id",
 )
-SECRET_KEYS = ("app_secret", "ai_api_key")
+SECRET_KEYS = ("app_secret",)
 
 _background = set()  # 持有后台任务的引用，防止被垃圾回收
 
@@ -61,7 +61,16 @@ async def get_config(request: Request):
     out = s.model_dump(exclude=set(SECRET_KEYS))
     for k in SECRET_KEYS:
         out[k + "_set"] = bool(getattr(s, k))
+    # 所有 AI 接口的 Key 都不往外给，只告诉页面有没有设置
+    for name, p in out["ai_profiles"].items():
+        p["api_key_set"] = bool(p.pop("api_key", ""))
     out["xianbao_groups"] = rules_as_groups(s.rules)  # 管理台「关键词分组」文本框用
+    # 管理台「AI 排版」那几个输入框对应的是排版所用的那套接口
+    layout = s.ai_profiles.get(s.ai_layout.profile)
+    out["ai_base_url"] = layout.base_url if layout else ""
+    out["ai_model"] = layout.model if layout else ""
+    out["ai_api_key_set"] = bool(layout and layout.api_key)
+    out["enable_ai_review"] = s.ai_review.enabled
     return out
 
 
@@ -82,6 +91,15 @@ async def save_config(request: Request):
         for k in SECRET_KEYS:
             if body.get(k):
                 data[k] = body[k]
+        if "enable_ai_review" in body:
+            data["ai_review"]["enabled"] = body["enable_ai_review"]
+        # 「AI 排版」输入框 → 排版所用的那套接口（Key 留空 = 不修改）
+        layout_fields = {"ai_base_url": "base_url", "ai_model": "model", "ai_api_key": "api_key"}
+        if any(k in body for k in layout_fields):
+            profile = data["ai_profiles"].setdefault(data["ai_layout"]["profile"], {})
+            for k, field in layout_fields.items():
+                if k in body and (k != "ai_api_key" or body[k]):
+                    profile[field] = body[k]
         if groups:
             data["rules"] = merge_groups_into_rules(data["rules"], groups)
 
@@ -122,7 +140,7 @@ async def test_push(request: Request):
         return JSONResponse({"ok": False, "error": "empty text"}, status_code=400)
     if not group_openid:
         return JSONResponse({"ok": False, "error": "group_openid 未捕获"}, status_code=409)
-    status, data = await svc.qq.send_text(group_openid, text)
+    status, data = await svc.qq.send_text(group_openid, obfuscate(svc.config.get(), text))
     log(f"管理台测试推送: HTTP {status} {data}")
     return {"ok": status in (200, 201), "status": status, "result": data}
 

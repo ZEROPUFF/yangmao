@@ -18,6 +18,7 @@ class Item:
     title: str
     text: str              # 正文（原样，未清洗）
     cursor: str            # 处理完这条之后，该来源的进度记到哪里
+    category: str = ""     # 来源网站自己的分类名（如线报酷的「好单线报」「赚客吧」），规则可按它筛选
     url: str | None = None           # 原帖地址
     images: list[str] = field(default_factory=list)
     raw: dict = field(default_factory=dict)  # 原始数据，排查问题用

@@ -1,21 +1,14 @@
 import re
 
-from ...integrations.ai import chat_completion
+from ...integrations.ai import chat, get_profile
 from ...log import log
 from ..context import Step
 from ..text import TKL_TEXT_RE, URL_RE, clean_prose, strip_order_tail
 
-AI_SYSTEM_PROMPT = (
-    "你是QQ群线报排版助手。把给定的线报正文整理成干净易读的群消息正文："
-    "保留所有价格、优惠力度、规格、领取步骤等关键信息，数字和金额一字不改；"
-    "删掉重复出现的标题、口水话、乱码和无意义符号；"
-    "不要添加原文没有的信息，不要输出链接、不要输出口令、不要用Markdown；"
-    "控制在150字以内，可自然分行。"
-)
-
 
 class Layout(Step):
-    """生成正文：开了 AI 排版就先试 AI，失败或结果不合规退回规则清洗。"""
+    """生成正文：开了 AI 排版就先试 AI，失败或结果不合规退回规则清洗。
+    用哪套 AI 接口、提示词是什么，见 config.json 的 ai_layout。"""
 
     name = "layout"
 
@@ -32,20 +25,16 @@ class Layout(Step):
 
 async def ai_rewrite_prose(http, s, title, raw_text):
     """只排版不碰链接口令；任何异常都返回 None。"""
-    key = (s.ai_api_key or "").strip()
-    base = (s.ai_base_url or "").strip().rstrip("/")
-    model = (s.ai_model or "").strip()
-    if not key or not base or not model:
-        return None
     text = re.sub(r"\s+", " ", URL_RE.sub("", raw_text or "")).strip()
     if len(text) < 10:
         return None
     try:
-        out = await chat_completion(http, base, key, model, [
-            {"role": "system", "content": AI_SYSTEM_PROMPT},
+        profile = get_profile(s, s.ai_layout.profile)
+        out = await chat(http, profile, [
+            {"role": "system", "content": s.ai_layout.prompt},
             {"role": "user", "content": f"标题：{title}\n正文：{text[:1200]}"},
         ])
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         log(f"AI 排版失败（用老排版）: {e}")
         return None
     # 安全闸：空的、过长的、夹带链接或口令的一律不用——口令只能由转链生成

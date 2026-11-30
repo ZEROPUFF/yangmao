@@ -33,6 +33,8 @@ class PostContext:
     # MatchRules
     rule: Rule | None = None
     keyword: str | None = None
+    # AIReview
+    review_reason: str = ""
     # ConvertLinks
     link_count: int = 0
     main_links: list[LinkLine] = field(default_factory=list)

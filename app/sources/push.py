@@ -2,7 +2,7 @@
 
 请求头 X-Push-Key 必须和配置里的 push_key 一致；push_key 没设置时接口拒绝所有请求。
 请求体 JSON 或表单均可，正文字段 text / msg / content 任选其一。
-（目前推送内容不经过规则和转链，保持原样发送；以后需要的话可以改成构造 Item 走流水线。）
+（推送内容不经过规则和转链，只做发出前的文字替换；以后需要的话可以改成构造 Item 走流水线。）
 """
 
 import hmac
@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from ..api.util import get_svc, read_body
 from ..log import log
+from ..pipeline.replace import obfuscate
 
 router = APIRouter()
 
@@ -31,7 +32,7 @@ async def push(request: Request):
         return JSONResponse(
             {"ok": False, "error": "group_openid 未捕获：先把机器人拉进群并在群里 @ 它一次"}, status_code=409
         )
-    status, data = await svc.qq.send_text(s.group_openid, text)
+    status, data = await svc.qq.send_text(s.group_openid, obfuscate(s, text))
     log(f"/push 发送结果: HTTP {status} {data}")
     if status in (200, 201):
         return {"ok": True, "result": data}
