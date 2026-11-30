@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from ..integrations.ai import chat
 from ..integrations.convert import convert_one
 from ..log import clear_logs, log, read_logs
-from ..paths import ADMIN_HTML_PATH
+from ..paths import ADMIN_DIST_DIR
 from ..pipeline import Pipeline
 from ..pipeline.context import OUTCOME_LABELS
 from ..pipeline.replace import obfuscate
@@ -37,12 +37,15 @@ _background = set()  # 持有后台任务的引用，防止被垃圾回收
 
 @router.get("/", response_class=HTMLResponse)
 async def index():
-    # 每次现读文件：改 admin.html 刷新浏览器就生效，不用重启
+    # 每次现读文件：重新打包前端后刷新浏览器就生效，不用重启。页面里的 js/css 在 /ui/ 下（见 main.py）
+    path = os.path.join(ADMIN_DIST_DIR, "index.html")
     try:
-        with open(ADMIN_HTML_PATH, encoding="utf-8") as f:
-            return f.read()
+        with open(path, encoding="utf-8") as f:
+            return HTMLResponse(f.read(), headers={"Cache-Control": "no-cache"})
     except OSError:
-        return f"<h1>admin.html 缺失</h1><p>应放在 {os.path.dirname(ADMIN_HTML_PATH)} 目录下。</p>"
+        return HTMLResponse(
+            "<h1>管理台页面还没打包</h1><p>在 web 目录运行 <code>npm install</code> 和 <code>npm run build</code>，"
+            f"会生成 {ADMIN_DIST_DIR}。</p>", status_code=500)
 
 
 # ---------------- 状态 ----------------

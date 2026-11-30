@@ -1,14 +1,17 @@
 """程序入口：组装各个部件，启动管理台、WebSocket 网关和各来源的轮询。"""
 
 import asyncio
+import os
 from contextlib import asynccontextmanager
 
 import httpx
 import uvicorn
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from .api.admin import router as admin_router
 from .log import log
+from .paths import ADMIN_DIST_DIR
 from .pipeline import Pipeline
 from .qq.api import QQClient, TokenManager
 from .qq.gateway import run_gateway
@@ -48,6 +51,9 @@ def create_app(config: ConfigStore) -> FastAPI:
     app = FastAPI(title="线报小助手", lifespan=lifespan)
     app.include_router(admin_router)
     app.include_router(push_router)
+    # 管理台打包后的 js / css（文件名带内容哈希，可以放心长期缓存）
+    if os.path.isdir(ADMIN_DIST_DIR):
+        app.mount("/ui", StaticFiles(directory=ADMIN_DIST_DIR), name="ui")
     return app
 
 

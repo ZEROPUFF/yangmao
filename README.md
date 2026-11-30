@@ -85,8 +85,26 @@ app/
     steps/              每个步骤一个文件
   integrations/         外部接口：折淘客（京东 / 淘宝）、AI
   api/admin.py          管理台接口
-  static/admin.html     管理台页面
+  static/dist/          管理台页面（web/ 构建出来的，直接提交，服务器上不用装 Node）
+web/                    管理台源码（Vite + Vue 3 单文件组件）
+  src/pages/            每个标签页一个 .vue
+  src/components/       开关、分段选择等小组件
+  src/lib/settings.js   后端配置和页面编辑结构的互相转换
+  src/store.js          各页面共用的配置、保存、状态轮询
 ```
+
+### 改管理台页面
+
+只有改 `web/` 里的页面才需要 Node（运行程序不需要）。PowerShell 里 `npm` 可能被执行策略拦住，用 `npm.cmd`：
+
+```powershell
+cd web
+npm.cmd install        # 第一次
+npm.cmd run dev        # 开发：打开它打印的地址，接口自动转到 127.0.0.1:18080，需要程序在跑
+npm.cmd run build      # 改完构建到 app/static/dist/，连同 dist 一起提交
+```
+
+构建后刷新管理台就是新页面，不用重启程序。
 
 ### 改规则
 

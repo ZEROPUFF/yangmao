@@ -14,4 +14,5 @@ LOG_PATH = os.path.join(ROOT, "forwarder.log")
 DB_PATH = os.path.join(ROOT, "data.db")
 LEGACY_SEEN_PATH = os.path.join(ROOT, "seen.json")  # v2 的去重文件，只在首次启动时迁移
 
-ADMIN_HTML_PATH = os.path.join(PACKAGE_DIR, "static", "admin.html")
+# 管理台页面：web/ 目录用 npm run build 打包到这里（打包结果提交进仓库，服务器上不需要 Node）
+ADMIN_DIST_DIR = os.path.join(PACKAGE_DIR, "static", "dist")

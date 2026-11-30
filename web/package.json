@@ -1,0 +1,19 @@
+{
+  "name": "qq-forwarder-admin",
+  "private": true,
+  "version": "3.2.0",
+  "type": "module",
+  "description": "线报小助手管理台前端。npm run build 输出到 ../app/static/dist，由 FastAPI 提供。",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.0",
+    "vite": "^6.0.0"
+  }
+}
