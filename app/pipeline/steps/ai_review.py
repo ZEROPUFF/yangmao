@@ -70,12 +70,13 @@ class AIReview(Step):
                 error = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
         if verdict is None:
             if s.ai_review.on_error == "skip":
-                return Skip(f"{item.ref} AI 审核出错，按设置不发: {error}")
+                return Skip(f"{item.ref} AI 审核出错，按设置不发: {error}", code="ai_error")
+            ctx.review_reason = f"AI 审核出错已放行：{error[:60]}"
             log(f"{item.ref} AI 审核出错，按设置放行: {error}")
             return None
         passed, reason = verdict
         ctx.review_reason = reason
         if not passed:
-            return Skip(f"{item.ref}「{item.title[:30]}」AI 审核未通过：{reason}")
+            return Skip(f"{item.ref}「{item.title[:30]}」AI 审核未通过：{reason}", code="ai_reject")
         log(f"{item.ref}「{item.title[:30]}」AI 审核通过：{reason}")
         return None

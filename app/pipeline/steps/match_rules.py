@@ -10,5 +10,5 @@ class MatchRules(Step):
     async def run(self, ctx, svc):
         ctx.rule, ctx.keyword = match_rules(ctx.settings.rules, ctx.item)
         if ctx.rule is None:
-            return Skip("未命中任何规则", quiet=True)
+            return Skip("未命中任何规则", quiet=True, code="no_rule")
         return None

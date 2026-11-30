@@ -8,5 +8,5 @@ class RequireTarget(Step):
 
     async def run(self, ctx, svc):
         if not ctx.settings.group_openid:
-            return Halt("线报命中但 group_openid 未捕获，跳过本轮发送")
+            return Halt("线报命中但 group_openid 未捕获，跳过本轮发送", code="no_target")
         return None

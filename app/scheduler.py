@@ -41,6 +41,7 @@ class Scheduler:
             sent = 0
             for item in result.items:
                 outcome = await self.pipeline.process(item, svc, settings)
+                svc.state.record(item, outcome)
                 if outcome.kind == "halted":
                     return sent
                 if outcome.kind == "sent":

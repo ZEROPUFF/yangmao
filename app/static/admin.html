@@ -7,19 +7,25 @@
   <title>线报小助手 · 管理台</title>
   <style>
     :root {
-      --bg: #eef1f6;
-      --card: #ffffff;
-      --ink: #0f172a;
-      --muted: #64748b;
-      --line: #e2e8f0;
-      --accent: #6366f1;
-      --accent2: #8b5cf6;
-      --ok: #16a34a;
+      --bg: #f4f6fa;
+      --card: #fff;
+      --ink: #111827;
+      --ink2: #374151;
+      --muted: #6b7280;
+      --faint: #9ca3af;
+      --line: #e5e7eb;
+      --line2: #f0f2f5;
+      --accent: #4f46e5;
+      --accent-soft: #eef2ff;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
       --bad: #dc2626;
-      --side1: #0b1220;
-      --side2: #131c33;
-      --radius: 16px;
-      --shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 8px 24px -12px rgba(15, 23, 42, .12);
+      --bad-soft: #fef2f2;
+      --side: #111827;
+      --radius: 12px;
+      --shadow: 0 1px 2px rgba(17, 24, 39, .05);
     }
 
     * {
@@ -36,7 +42,8 @@
       font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
       background: var(--bg);
       color: var(--ink);
-      font-size: 14px
+      font-size: 14px;
+      line-height: 1.5
     }
 
     [v-cloak] {
@@ -44,171 +51,558 @@
     }
 
     #boot {
-      padding: 40px;
+      padding: 48px;
       text-align: center;
       color: var(--muted)
     }
 
+    button {
+      font-family: inherit
+    }
+
+    a {
+      color: var(--accent)
+    }
+
+    /* 布局 */
     .layout {
       display: flex;
       min-height: 100vh
     }
 
-    /* ---------- 侧边栏 ---------- */
-    .sidebar {
-      width: 228px;
-      flex: 0 0 228px;
-      background: linear-gradient(180deg, var(--side1), var(--side2));
-      color: #cbd5e1;
+    .side {
+      width: 212px;
+      flex: 0 0 212px;
+      background: var(--side);
+      color: #d1d5db;
       display: flex;
       flex-direction: column;
-      padding: 22px 16px;
       position: sticky;
       top: 0;
-      height: 100vh
+      height: 100vh;
+      padding: 18px 12px
     }
 
     .brand {
       display: flex;
-      align-items: center;
       gap: 10px;
-      padding: 2px 6px 18px;
-      border-bottom: 1px solid rgba(255, 255, 255, .08)
+      align-items: center;
+      padding: 4px 8px 18px
     }
 
     .brand .logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--accent);
+      color: #fff;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 18px;
-      color: #fff;
-      flex: 0 0 36px
+      font-weight: 700
     }
 
     .brand b {
       color: #fff;
-      font-size: 15px;
       display: block;
-      line-height: 1.2
+      font-size: 15px
     }
 
     .brand small {
-      color: #7d8aa5;
-      font-size: 11px
+      color: #9ca3af;
+      font-size: 12px
     }
 
-    nav {
-      margin-top: 18px;
+    .nav {
       display: flex;
       flex-direction: column;
-      gap: 4px
+      gap: 2px
     }
 
-    nav button {
-      appearance: none;
-      border: 0;
-      background: transparent;
-      color: #aeb9cf;
-      text-align: left;
-      padding: 10px 12px;
-      border-radius: 10px;
-      font-size: 14px;
+    .nav button {
+      all: unset;
       cursor: pointer;
+      padding: 9px 12px;
+      border-radius: 8px;
+      color: #d1d5db;
       display: flex;
       align-items: center;
-      gap: 10px;
-      transition: .15s
+      justify-content: space-between;
+      font-size: 14px
     }
 
-    nav button:hover {
+    .nav button:hover {
       background: rgba(255, 255, 255, .06);
       color: #fff
     }
 
-    nav button.on {
-      background: linear-gradient(90deg, rgba(99, 102, 241, .35), rgba(139, 92, 246, .18));
+    .nav button.on {
+      background: rgba(255, 255, 255, .1);
       color: #fff;
-      box-shadow: inset 2px 0 0 var(--accent)
+      font-weight: 600
     }
 
-    nav .ico {
-      width: 18px;
-      text-align: center;
-      flex: 0 0 18px
+    .nav .badge {
+      background: var(--bad);
+      color: #fff;
+      border-radius: 10px;
+      font-size: 11px;
+      padding: 0 6px;
+      line-height: 18px
     }
 
-    .side-status {
+    .side-foot {
       margin-top: auto;
-      border-top: 1px solid rgba(255, 255, 255, .08);
-      padding-top: 14px;
       display: flex;
       flex-direction: column;
-      gap: 8px
+      gap: 6px;
+      padding: 12px 8px 0;
+      border-top: 1px solid rgba(255, 255, 255, .08);
+      font-size: 12.5px
     }
 
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 12px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, .07);
-      color: #dbe4f3;
-      width: fit-content
-    }
-
-    .pill .dot {
-      width: 7px;
-      height: 7px;
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
-      background: #94a3b8
+      margin-right: 7px;
+      background: #6b7280;
+      vertical-align: 1px
     }
 
-    .pill.ok .dot {
-      background: #4ade80;
-      box-shadow: 0 0 8px #4ade80
+    .dot.ok {
+      background: #34d399
     }
 
-    .pill.bad .dot {
-      background: #f87171;
-      box-shadow: 0 0 8px #f87171
+    .dot.bad {
+      background: #f87171
     }
 
-    /* ---------- 主区域 ---------- */
     main {
       flex: 1;
-      padding: 26px 30px 40px;
-      max-width: 1060px;
-      margin: 0 auto;
-      width: 100%
+      min-width: 0;
+      padding: 24px 28px 110px
     }
 
-    .page-head {
+    .wrap {
+      max-width: 1000px;
+      margin: 0 auto
+    }
+
+    .head {
       display: flex;
-      align-items: baseline;
+      align-items: flex-end;
+      justify-content: space-between;
       gap: 12px;
-      margin-bottom: 18px
+      margin-bottom: 16px;
+      flex-wrap: wrap
     }
 
-    .page-head h1 {
+    .head h1 {
       font-size: 20px;
       margin: 0
     }
 
-    .page-head span {
+    .head p {
+      margin: 2px 0 0;
       color: var(--muted);
-      font-size: 12.5px
+      font-size: 13px
     }
 
-    .cards {
+    /* 卡片与表单 */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 14px
+    }
+
+    .card-h {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line2)
+    }
+
+    .card-h h2 {
+      font-size: 15px;
+      margin: 0
+    }
+
+    .card-h .sub {
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 400;
+      margin-left: 8px
+    }
+
+    .card-b {
+      padding: 16px 18px
+    }
+
+    .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px 16px
+    }
+
+    .field label,
+    .lbl {
+      display: block;
+      font-size: 12.5px;
+      color: var(--ink2);
+      margin-bottom: 5px;
+      font-weight: 500
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px
+    }
+
+    .hint.warn {
+      color: var(--warn)
+    }
+
+    input[type=text],
+    input[type=number],
+    input[type=password],
+    select,
+    textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 13.5px;
+      background: #fff;
+      color: var(--ink);
+      outline: none;
+      font-family: inherit
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft)
+    }
+
+    input[readonly] {
+      background: #f9fafb;
+      color: var(--muted)
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 72px;
+      line-height: 1.55
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap
+    }
+
+    .grow {
+      flex: 1;
+      min-width: 180px
+    }
+
+    .sep {
+      height: 1px;
+      background: var(--line2);
+      margin: 16px 0
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap
+    }
+
+    .btn:hover {
+      filter: brightness(1.08)
+    }
+
+    .btn:disabled {
+      opacity: .55;
+      cursor: default
+    }
+
+    .btn.ghost {
+      background: #fff;
+      color: var(--ink2);
+      border-color: var(--line)
+    }
+
+    .btn.ghost:hover {
+      background: #f9fafb;
+      filter: none
+    }
+
+    .btn.danger {
+      background: #fff;
+      color: var(--bad);
+      border-color: #fecaca
+    }
+
+    .btn.sm {
+      padding: 4px 10px;
+      font-size: 12.5px;
+      font-weight: 500
+    }
+
+    .icon-btn {
+      all: unset;
+      cursor: pointer;
+      color: var(--muted);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 13px
+    }
+
+    .icon-btn:hover {
+      background: #f3f4f6;
+      color: var(--ink)
+    }
+
+    .icon-btn:disabled {
+      opacity: .3;
+      cursor: default
+    }
+
+    /* 开关 */
+    .sw {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      user-select: none
+    }
+
+    .sw input {
+      display: none
+    }
+
+    .sw .tr {
+      width: 36px;
+      height: 20px;
+      border-radius: 10px;
+      background: #d1d5db;
+      position: relative;
+      flex: 0 0 36px;
+      transition: .15s
+    }
+
+    .sw .tr::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      transition: .15s;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .2)
+    }
+
+    .sw input:checked+.tr {
+      background: var(--accent)
+    }
+
+    .sw input:checked+.tr::after {
+      left: 18px
+    }
+
+    .sw .t {
+      font-size: 13.5px
+    }
+
+    .opt {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line2)
+    }
+
+    .opt:last-child {
+      border-bottom: 0;
+      padding-bottom: 0
+    }
+
+    .opt:first-child {
+      padding-top: 0
+    }
+
+    .opt .o-t {
+      font-weight: 500
+    }
+
+    .opt .o-d {
+      font-size: 12.5px;
+      color: var(--muted)
+    }
+
+    .opt .o-c {
+      flex: 0 0 auto;
+      display: flex;
+      gap: 8px;
+      align-items: center
+    }
+
+    .opt .o-c input,
+    .opt .o-c select {
+      width: 120px
+    }
+
+    /* 分段选择 */
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden
+    }
+
+    .seg button {
+      all: unset;
+      cursor: pointer;
+      padding: 6px 12px;
+      font-size: 13px;
+      color: var(--ink2);
+      border-right: 1px solid var(--line)
+    }
+
+    .seg button:last-child {
+      border-right: 0
+    }
+
+    .seg button.on {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600
+    }
+
+    /* 标签 */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: #f3f4f6;
+      color: var(--ink2);
+      white-space: nowrap
+    }
+
+    .tag.ok {
+      background: var(--ok-soft);
+      color: var(--ok)
+    }
+
+    .tag.bad {
+      background: var(--bad-soft);
+      color: var(--bad)
+    }
+
+    .tag.warn {
+      background: var(--warn-soft);
+      color: var(--warn)
+    }
+
+    .tag.acc {
+      background: var(--accent-soft);
+      color: var(--accent)
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px
+    }
+
+    .chip {
+      all: unset;
+      cursor: pointer;
+      font-size: 12.5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--ink2);
+      background: #fff
+    }
+
+    .chip:hover {
+      border-color: #c7d2fe
+    }
+
+    .chip.on {
+      background: var(--accent-soft);
+      border-color: #c7d2fe;
+      color: var(--accent);
+      font-weight: 600
+    }
+
+    .chip.on.bad {
+      background: var(--bad-soft);
+      border-color: #fecaca;
+      color: var(--bad)
+    }
+
+    /* 提示条 */
+    .alert {
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-bottom: 14px;
+      border: 1px solid
+    }
+
+    .alert.warn {
+      background: var(--warn-soft);
+      border-color: #fde68a;
+      color: #92400e
+    }
+
+    .alert.bad {
+      background: var(--bad-soft);
+      border-color: #fecaca;
+      color: #991b1b
+    }
+
+    .alert.info {
+      background: var(--accent-soft);
+      border-color: #c7d2fe;
+      color: #3730a3
+    }
+
+    .alert ul {
+      margin: 4px 0 0;
+      padding-left: 18px
+    }
+
+    /* 概览 */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
       margin-bottom: 14px
     }
 
@@ -216,19 +610,18 @@
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 16px 18px
+      padding: 14px 16px
     }
 
     .stat .k {
-      color: var(--muted);
-      font-size: 12px;
-      margin-bottom: 6px
+      font-size: 12.5px;
+      color: var(--muted)
     }
 
     .stat .v {
-      font-size: 17px;
-      font-weight: 600
+      font-size: 18px;
+      font-weight: 600;
+      margin-top: 2px
     }
 
     .stat .v.ok {
@@ -239,232 +632,205 @@
       color: var(--bad)
     }
 
-    .card {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 18px;
-      margin-bottom: 14px
+    .stat .s {
+      font-size: 12px;
+      color: var(--muted)
     }
 
-    .card h2 {
-      font-size: 14.5px;
-      margin: 0 0 14px;
+    .flow {
       display: flex;
-      align-items: center;
-      gap: 8px
+      align-items: stretch;
+      gap: 0;
+      overflow-x: auto;
+      padding-bottom: 2px
     }
 
-    .card h2::before {
-      content: "";
-      width: 4px;
-      height: 15px;
-      border-radius: 2px;
-      background: linear-gradient(180deg, var(--accent), var(--accent2))
-    }
-
-    label {
-      font-size: 12.5px;
-      color: var(--muted);
-      display: block;
-      margin-bottom: 6px
-    }
-
-    input[type=text],
-    input[type=number],
-    input[type=password],
-    select,
-    textarea {
-      width: 100%;
-      padding: 9px 11px;
-      border: 1px solid var(--line);
+    .flow .st {
+      flex: 1;
+      min-width: 96px;
+      text-align: center;
+      padding: 10px 6px;
       border-radius: 10px;
-      font-size: 13.5px;
-      background: #fbfcfe;
-      color: var(--ink);
-      outline: none;
-      transition: .15s;
-      font-family: inherit
+      cursor: pointer;
+      border: 1px solid transparent
     }
 
-    input:focus,
-    select:focus,
-    textarea:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(99, 102, 241, .15);
-      background: #fff
+    .flow .st:hover {
+      background: #f9fafb
     }
 
-    textarea {
-      min-height: 74px;
-      resize: vertical;
-      line-height: 1.55
+    .flow .st.on {
+      border-color: #c7d2fe;
+      background: var(--accent-soft)
     }
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px
+    .flow .st .n {
+      font-size: 20px;
+      font-weight: 700
     }
 
-    .row {
+    .flow .st .l {
+      font-size: 12px;
+      color: var(--muted)
+    }
+
+    .flow .ar {
+      align-self: center;
+      color: var(--faint);
+      padding: 0 2px
+    }
+
+    .flow .st.ok .n {
+      color: var(--ok)
+    }
+
+    .flow .st.bad .n {
+      color: var(--bad)
+    }
+
+    .flow .st.warn .n {
+      color: var(--warn)
+    }
+
+    .rec {
+      border-top: 1px solid var(--line2);
+      padding: 10px 18px;
+      cursor: pointer
+    }
+
+    .rec:hover {
+      background: #fafbfc
+    }
+
+    .rec .top {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
       flex-wrap: wrap
     }
 
-    .btn {
-      appearance: none;
-      border: 0;
-      cursor: pointer;
-      background: linear-gradient(135deg, var(--accent), var(--accent2));
-      color: #fff;
-      padding: 9px 18px;
-      border-radius: 10px;
-      font-size: 13.5px;
-      font-weight: 600;
-      transition: .15s;
-      box-shadow: 0 4px 14px -6px rgba(99, 102, 241, .55)
+    .rec .ti {
+      font-weight: 500;
+      flex: 1;
+      min-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap
     }
 
-    .btn:hover {
-      filter: brightness(1.07)
+    .rec .tm {
+      font-size: 12px;
+      color: var(--faint);
+      white-space: nowrap
     }
 
-    .btn:active {
-      transform: translateY(1px)
+    .rec .why {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 3px
     }
 
-    .btn.ghost {
-      background: #fff;
-      color: var(--ink);
+    .rec pre {
+      white-space: pre-wrap;
+      word-break: break-all;
+      background: #f9fafb;
+      border: 1px solid var(--line2);
+      border-radius: 8px;
+      padding: 10px;
+      margin: 8px 0 0;
+      font-size: 12.5px;
+      font-family: inherit
+    }
+
+    .empty {
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px
+    }
+
+    /* 规则 */
+    .rule {
       border: 1px solid var(--line);
-      box-shadow: none
-    }
-
-    .btn.danger {
+      border-radius: var(--radius);
       background: #fff;
-      color: var(--bad);
-      border: 1px solid #fecaca;
-      box-shadow: none
+      margin-bottom: 10px
     }
 
-    .btn:disabled {
-      opacity: .55;
-      cursor: wait
+    .rule.off {
+      opacity: .6
     }
 
-    /* 开关 */
-    .toggles {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 10px 18px
-    }
-
-    .toggle {
+    .rule-h {
       display: flex;
       align-items: center;
       gap: 10px;
-      cursor: pointer;
-      padding: 8px 10px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: #fbfcfe;
-      transition: .15s
+      padding: 12px 14px;
+      cursor: pointer
     }
 
-    .toggle:hover {
-      border-color: #c7d2fe
-    }
-
-    .toggle input {
-      display: none
-    }
-
-    .toggle .track {
-      width: 38px;
+    .rule-h .no {
+      width: 22px;
       height: 22px;
-      border-radius: 999px;
-      background: #cbd5e1;
-      position: relative;
-      flex: 0 0 38px;
-      transition: .18s
-    }
-
-    .toggle .track::after {
-      content: "";
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #fff;
-      transition: .18s;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, .25)
-    }
-
-    .toggle input:checked+.track {
-      background: linear-gradient(135deg, var(--accent), var(--accent2))
-    }
-
-    .toggle input:checked+.track::after {
-      left: 19px
-    }
-
-    .toggle .t {
-      font-size: 13.5px;
-      color: var(--ink)
-    }
-
-    .toggle .d {
-      font-size: 11.5px;
-      color: var(--muted)
-    }
-
-    .kv {
-      display: grid;
-      grid-template-columns: 88px 1fr;
-      gap: 7px 14px;
-      font-size: 13.5px
-    }
-
-    .kv b {
+      border-radius: 6px;
+      background: #f3f4f6;
       color: var(--muted);
-      font-weight: 500
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 22px
     }
 
-    .err {
-      color: var(--bad)
+    .rule-h .nm {
+      font-weight: 600
     }
 
-    .msg {
+    .rule-h .sm {
+      color: var(--muted);
+      font-size: 12.5px;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    .rule-b {
+      padding: 4px 16px 16px;
+      border-top: 1px solid var(--line2)
+    }
+
+    .rule-b h4 {
       font-size: 13px;
-      color: var(--muted);
-      margin-top: 10px;
-      word-break: break-all;
-      line-height: 1.6
+      margin: 16px 0 10px;
+      color: var(--ink2)
     }
 
-    .msg a {
-      color: var(--accent)
+    .kv-table {
+      width: 100%;
+      border-collapse: collapse
     }
 
-    #testimg img {
-      max-width: 300px;
-      border-radius: 12px;
-      margin-top: 10px;
-      border: 1px solid var(--line)
+    .kv-table td {
+      padding: 4px 6px 4px 0
     }
 
-    pre {
-      background: #0b1220;
-      color: #c7d2e4;
-      border-radius: 14px;
-      padding: 16px;
-      height: 520px;
+    .kv-table td:last-child {
+      width: 32px
+    }
+
+    .kv-table input {
+      padding: 6px 8px
+    }
+
+    /* 日志 */
+    .logbox {
+      background: #0f172a;
+      color: #cbd5e1;
+      border-radius: 10px;
+      padding: 14px;
+      height: 560px;
       overflow: auto;
       font-size: 12.5px;
       line-height: 1.65;
@@ -474,29 +840,48 @@
       word-break: break-all
     }
 
-    .checkline {
+    .logbox .e {
+      color: #fca5a5
+    }
+
+    .logbox .s {
+      color: #86efac
+    }
+
+    /* 保存条 */
+    .savebar {
+      position: fixed;
+      left: 212px;
+      right: 0;
+      bottom: 0;
+      background: #fff;
+      border-top: 1px solid var(--line);
+      box-shadow: 0 -4px 16px rgba(17, 24, 39, .06);
+      padding: 12px 28px;
       display: flex;
-      gap: 7px;
       align-items: center;
-      font-size: 13px;
-      color: var(--muted);
-      cursor: pointer
+      gap: 12px;
+      z-index: 20
+    }
+
+    .savebar .msg {
+      flex: 1;
+      color: var(--ink2)
     }
 
     #toast {
       position: fixed;
       left: 50%;
-      bottom: 28px;
-      transform: translateX(-50%) translateY(20px);
-      background: #0f172a;
+      top: 18px;
+      transform: translateX(-50%) translateY(-12px);
+      background: #111827;
       color: #fff;
-      padding: 10px 20px;
+      padding: 9px 18px;
       border-radius: 999px;
       font-size: 13.5px;
       opacity: 0;
       pointer-events: none;
-      transition: .25s;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+      transition: .2s;
       z-index: 50
     }
 
@@ -505,356 +890,1107 @@
       transform: translateX(-50%) translateY(0)
     }
 
-    @media (max-width:760px) {
+    @media (max-width:820px) {
       .layout {
         flex-direction: column
       }
 
-      .sidebar {
+      .side {
+        position: static;
         width: 100%;
-        flex: none;
         height: auto;
-        position: static
+        flex: none
       }
 
-      .side-status {
-        margin-top: 14px
+      .nav {
+        flex-direction: row;
+        flex-wrap: wrap
+      }
+
+      .side-foot {
+        display: none
       }
 
       main {
-        padding: 18px 14px 32px
+        padding: 16px 12px 110px
+      }
+
+      .savebar {
+        left: 0;
+        padding: 10px 12px
       }
     }
   </style>
 </head>
 
 <body>
-  <div id="boot">管理台加载中…（若长时间停在这里，请检查这台机器能否打开外网，页面需要加载 Vue 框架）</div>
+  <div id="boot">管理台加载中…（停在这里说明页面框架没加载出来，请检查这台机器能否访问外网）</div>
   <div id="app" v-cloak>
     <div class="layout">
-      <aside class="sidebar">
+      <aside class="side">
         <div class="brand">
           <div class="logo">报</div>
           <div><b>线报小助手</b><small>QQ 群转发管理台</small></div>
         </div>
-        <nav>
-          <button :class="{on: tab==='home'}" @click="tab='home'"><span class="ico">▦</span>概览</button>
-          <button :class="{on: tab==='config'}" @click="tab='config'"><span class="ico">⚙</span>配置</button>
-          <button :class="{on: tab==='logs'}" @click="tab='logs'"><span class="ico">☰</span>日志</button>
+        <nav class="nav">
+          <button v-for="t in tabs" :key="t.id" :class="{on: tab===t.id}" @click="tab=t.id">
+            <span>{{ t.name }}</span>
+            <span class="badge" v-if="t.id==='home' && warnings.length">{{ warnings.length }}</span>
+          </button>
         </nav>
-        <div class="side-status">
-          <span class="pill" :class="status.ws_online ? 'ok' : 'bad'"><span class="dot"></span>机器人 {{ status.ws_online ?
-            '在线' : '离线' }}</span>
-          <span class="pill" :class="status.group_openid_set ? 'ok' : 'bad'"><span class="dot"></span>目标群 {{
-            status.group_openid_set ? '已捕获' : '未捕获' }}</span>
-          <span class="pill"><span class="dot"></span>线报 ID {{ status.seen_id }}</span>
+        <div class="side-foot">
+          <div><span class="dot" :class="st.ws_online ? 'ok' : 'bad'"></span>机器人{{ st.ws_online ? '在线' : '离线' }}</div>
+          <div><span class="dot" :class="st.group_openid_set ? 'ok' : 'bad'"></span>目标群{{ st.group_openid_set ? '已捕获' :
+            '未捕获' }}</div>
+          <div><span class="dot"></span>上次拉取 {{ ago(st.last_poll_at) }}</div>
         </div>
       </aside>
 
       <main>
-        <!-- 概览 -->
-        <section v-show="tab==='home'">
-          <div class="page-head">
-            <h1>概览</h1><span>转发程序的运行状态与快捷操作</span>
-          </div>
-          <div class="cards">
-            <div class="stat">
-              <div class="k">机器人</div>
-              <div class="v" :class="status.ws_online ? 'ok' : 'bad'">{{ status.ws_online ? '在线' : '离线' }}</div>
-            </div>
-            <div class="stat">
-              <div class="k">目标群</div>
-              <div class="v" :class="status.group_openid_set ? 'ok' : 'bad'">{{ status.group_openid_set ? '已捕获' : '未捕获'
-                }}</div>
-            </div>
-            <div class="stat">
-              <div class="k">上次轮询</div>
-              <div class="v">{{ fmt(status.last_poll_at) }}</div>
-            </div>
-            <div class="stat">
-              <div class="k">上轮发送</div>
-              <div class="v">{{ status.last_poll_sent }} 条</div>
-            </div>
-          </div>
-          <div class="card">
-            <h2>运行信息</h2>
-            <div class="kv">
-              <b>启动时间</b><span>{{ fmt(status.started_at) }}</span>
-              <b>已处理线报</b><span>ID ≤ {{ status.seen_id }}</span>
-              <b v-if="status.last_error">最近异常</b><span class="err" v-if="status.last_error">{{ status.last_error
-                }}</span>
-            </div>
-            <div class="row" style="margin-top:14px">
-              <button class="btn" @click="pollNow" :disabled="polling">{{ polling ? '拉取中…' : '立即拉取一轮' }}</button>
-              <button class="btn ghost" @click="loadStatus">刷新状态</button>
-            </div>
-          </div>
-          <div class="card">
-            <h2>测试推送</h2>
-            <label>给群里发一条测试消息</label>
-            <div class="row">
-              <input type="text" v-model="testText" style="flex:1;min-width:220px" @keyup.enter="testPush">
-              <button class="btn ghost" @click="testPush">发送</button>
-            </div>
-          </div>
-          <div class="card">
-            <h2>测试转链</h2>
-            <label>贴一条京东 / 淘宝链接，看看转链、口令和商品图</label>
-            <div class="row">
-              <input type="text" v-model="testLink" placeholder="https://u.jd.com/... 或 https://m.tb.cn/..."
-                style="flex:1;min-width:220px" @keyup.enter="testConvert">
-              <button class="btn" @click="testConvert" :disabled="convBusy">{{ convBusy ? '转链中…' : '转链' }}</button>
-            </div>
-            <div class="msg" v-if="convMsg">{{ convMsg }}</div>
-            <div class="msg" v-if="convExtra">{{ convExtra }}</div>
-            <div id="testimg" v-if="convImg"><img :src="convImg" alt="商品图"></div>
-          </div>
-        </section>
+        <div class="wrap" v-if="ui">
 
-        <!-- 配置 -->
-        <section v-show="tab==='config'">
-          <div class="page-head">
-            <h1>配置</h1><span>保存后下一轮轮询自动生效；只有改 AppID / AppSecret 需要重启</span>
-          </div>
-          <div class="card">
-            <h2>关键词分组</h2>
-            <label>每行一个分组，格式：分组名:关键词1,关键词2</label>
-            <textarea v-model="cfg.groupsText" spellcheck="false"></textarea>
-            <div class="grid" style="margin-top:12px">
-              <div><label>轮询间隔（秒）</label><input type="number" v-model.number="cfg.xianbao_poll_seconds" min="10"></div>
-              <div><label>/push 接口密钥</label><input type="text" v-model="cfg.push_key"></div>
-            </div>
-          </div>
-          <div class="card">
-            <h2>转链账号</h2>
-            <div class="grid">
-              <div><label>折淘客 AppKey</label><input type="text" v-model="cfg.ztk_appkey"></div>
-              <div><label>折淘客淘宝 SID（导购）</label><input type="text" v-model="cfg.ztk_sid_tb"></div>
-              <div><label>淘宝 Pid</label><input type="text" v-model="cfg.tb_pid"></div>
-              <div><label>京东 unionId</label><input type="text" v-model="cfg.jd_union_id"></div>
-            </div>
-          </div>
-          <div class="card">
-            <h2>功能开关</h2>
-            <div class="toggles">
-              <label class="toggle"><input type="checkbox" v-model="cfg.enable_convert"><span
-                  class="track"></span><span><span class="t">启用转链</span><br><span
-                    class="d">链接换成自己的推广链接</span></span></label>
-              <label class="toggle"><input type="checkbox" v-model="cfg.enable_image"><span
-                  class="track"></span><span><span class="t">启用商品图</span><br><span
-                    class="d">每条线报配商品主图</span></span></label>
-              <label class="toggle"><input type="checkbox" v-model="cfg.enable_roundup"><span
-                  class="track"></span><span><span class="t">启用合集帖</span><br><span
-                    class="d">多链接活动拼盘单独标【合集】</span></span></label>
-              <label class="toggle"><input type="checkbox" v-model="cfg.skip_no_action"><span
-                  class="track"></span><span><span class="t">跳过纯文字帖</span><br><span
-                    class="d">无链接、无口令、无小程序的不发</span></span></label>
-            </div>
-          </div>
-          <div class="card">
-            <h2>AI 审核与排版</h2>
-            <div class="toggles" style="margin-bottom:12px">
-              <label class="toggle"><input type="checkbox" v-model="cfg.enable_ai_review"><span
-                  class="track"></span><span><span class="t">启用 AI 审核</span><br><span class="d">规则命中后由 AI
-                    判断值不值得发（哪些规则审核、用哪个模型见 config.json）</span></span></label>
-              <label class="toggle"><input type="checkbox" v-model="cfg.enable_ai_layout"><span
-                  class="track"></span><span><span class="t">启用 AI 排版</span><br><span class="d">正文交给 AI
-                    整理，链接口令仍由程序拼接</span></span></label>
-            </div>
-            <label>以下是 AI 排版所用的接口</label>
-            <div class="grid">
-              <div><label>接口地址（OpenAI 兼容）</label><input type="text" v-model="cfg.ai_base_url"
-                  placeholder="https://api.tokenrouter.com/v1"></div>
-              <div><label>模型</label><input type="text" v-model="cfg.ai_model"
-                  placeholder="deepseek/deepseek-v4.1-flash-1017-free"></div>
-              <div><label>API Key（留空 = 不修改）</label><input type="password" v-model="cfg.ai_api_key"
-                  :placeholder="aiKeySet ? '已设置（留空不改）' : '粘贴你的 Key'"></div>
-            </div>
-          </div>
-          <div class="card">
-            <h2>发送规则</h2>
-            <div class="grid">
-              <div><label>合集判定：链接数 ≥</label><input type="number" v-model.number="cfg.roundup_min_links" min="2" max="9">
+          <!-- ==================== 概览 ==================== -->
+          <section v-show="tab==='home'">
+            <div class="head">
+              <div>
+                <h1>概览</h1>
+                <p>启动以来的处理情况，数据只在内存里，重启后清零</p>
               </div>
-              <div><label>单条最多保留链接数</label><input type="number" v-model.number="cfg.max_links_per_post" min="1" max="9">
+              <div class="row">
+                <button class="btn ghost" @click="loadStatus">刷新</button>
+                <button class="btn" @click="pollNow" :disabled="busy.poll">{{ busy.poll ? '拉取中…' : '立即拉取一轮' }}</button>
               </div>
-              <div><label>单条最多商品图数</label><input type="number" v-model.number="cfg.max_images_per_post" min="1" max="9">
-              </div>
-              <div><label>内容单薄阈值（正文字数少于）</label><input type="number" v-model.number="cfg.min_prose_chars" min="0"
-                  max="100"></div>
-              <div><label>淘宝发送形式</label><select v-model="cfg.tb_link_mode">
-                  <option value="tpwd">只发淘口令</option>
-                  <option value="link">链接 + 淘口令</option>
-                </select></div>
             </div>
-          </div>
-          <div class="card">
-            <h2>机器人凭证</h2>
-            <div class="grid">
-              <div><label>机器人 AppID</label><input type="text" v-model="cfg.app_id"></div>
-              <div><label>AppSecret（留空 = 不修改）</label><input type="password" v-model="cfg.app_secret"
-                  placeholder="••••••"></div>
-            </div>
-            <div class="row" style="margin-top:16px">
-              <button class="btn" @click="saveConfig" :disabled="saving">{{ saving ? '保存中…' : '保存配置' }}</button>
-            </div>
-          </div>
-        </section>
 
-        <!-- 日志 -->
-        <section v-show="tab==='logs'">
-          <div class="page-head">
-            <h1>日志</h1><span>程序运行记录，最新在最下面</span>
-          </div>
-          <div class="card">
-            <div class="row" style="margin-bottom:12px">
-              <label class="checkline"><input type="checkbox" v-model="autoLogs"> 每 5 秒自动刷新</label>
-              <span style="flex:1"></span>
-              <button class="btn ghost" @click="loadLogs">刷新</button>
-              <button class="btn danger" @click="clearLogs">清空日志</button>
+            <div class="alert warn" v-if="warnings.length">
+              <b>配置提醒</b>
+              <ul>
+                <li v-for="w in warnings" :key="w">{{ w }}</li>
+              </ul>
             </div>
-            <pre ref="logBox">{{ logs }}</pre>
-          </div>
-        </section>
+            <div class="alert bad" v-if="st.last_error"><b>最近一次拉取出错：</b>{{ st.last_error }}</div>
+
+            <div class="stats">
+              <div class="stat">
+                <div class="k">QQ 机器人</div>
+                <div class="v" :class="st.ws_online ? 'ok' : 'bad'">{{ st.ws_online ? '在线' : '离线' }}</div>
+                <div class="s">AppID {{ st.app_id || '未填' }}</div>
+              </div>
+              <div class="stat">
+                <div class="k">目标群</div>
+                <div class="v" :class="st.group_openid_set ? 'ok' : 'bad'">{{ st.group_openid_set ? '已捕获' : '未捕获' }}
+                </div>
+                <div class="s">{{ st.group_openid_set ? '消息会发到这个群' : '把机器人拉进群并 @ 它一次' }}</div>
+              </div>
+              <div class="stat">
+                <div class="k">上次拉取</div>
+                <div class="v">{{ ago(st.last_poll_at) }}</div>
+                <div class="s">线报酷进度 ID {{ st.seen_id }}</div>
+              </div>
+              <div class="stat">
+                <div class="k">已运行</div>
+                <div class="v">{{ duration(st.now - st.started_at) }}</div>
+                <div class="s">启动于 {{ fmtTime(st.started_at) }}</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>处理流程<span class="sub">每条新线报依次经过下面这些环节，点数字查看对应的记录</span></h2>
+              </div>
+              <div class="card-b">
+                <div class="flow">
+                  <template v-for="(f, i) in flow" :key="f.id">
+                    <div class="ar" v-if="i">›</div>
+                    <div class="st" :class="[f.cls, {on: f.filter !== '' && recFilter===f.id}]"
+                      :style="f.filter === '' ? 'cursor:default' : ''" @click="f.filter !== '' && (recFilter = f.id)">
+                      <div class="n">{{ f.n }}</div>
+                      <div class="l">{{ f.label }}</div>
+                    </div>
+                  </template>
+                </div>
+                <div class="hint" style="margin-top:8px">「未命中规则」的线报不进入下面的记录列表（数量太多），只计数。</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>最近处理记录<span class="sub">{{ filteredRecent.length }} 条</span></h2>
+                <div class="chips">
+                  <button class="chip" v-for="f in recFilters" :key="f.id" :class="{on: recFilter===f.id}"
+                    @click="recFilter=f.id">{{ f.label }}</button>
+                </div>
+              </div>
+              <div v-if="!filteredRecent.length" class="empty">暂无记录</div>
+              <div class="rec" v-for="r in filteredRecent.slice(0, 80)" :key="r.ref + r.code" @click="toggleRec(r)">
+                <div class="top">
+                  <span class="tag" :class="codeCls(r.code)">{{ label(r.code) }}</span>
+                  <span class="tag acc" v-if="r.rule">{{ r.rule }}</span>
+                  <span class="tag" v-if="r.category">{{ r.category }}</span>
+                  <span class="ti">{{ r.title }}</span>
+                  <span class="tm">{{ ago(r.at) }}</span>
+                </div>
+                <div class="why" v-if="r.code !== 'sent' && r.reason">{{ shortReason(r.reason) }}</div>
+                <div class="why" v-if="r.detail">AI：{{ r.detail }}</div>
+                <div v-if="openRecs[r.ref + r.code]">
+                  <pre v-if="r.text">{{ r.text }}</pre>
+                  <div class="why" v-else>（没走到组装消息这一步）</div>
+                  <div class="why" v-if="r.url"><a :href="r.url" target="_blank" @click.stop>查看原帖</a></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>测试推送<span class="sub">直接给群里发一条文字，会做发出前的文字替换</span></h2>
+              </div>
+              <div class="card-b row">
+                <input type="text" class="grow" v-model="testText" @keyup.enter="testPush">
+                <button class="btn ghost" @click="testPush" :disabled="busy.push">发送</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 规则 ==================== -->
+          <section v-show="tab==='rules'">
+            <div class="head">
+              <div>
+                <h1>规则</h1>
+                <p>每条新线报从上往下逐条比对，<b>第一条命中的规则生效</b>，都不命中就不发。</p>
+              </div>
+              <button class="btn" @click="addRule">新增规则</button>
+            </div>
+
+            <div v-if="!ui.rules.length" class="card">
+              <div class="empty">还没有规则，所有线报都不会发送。</div>
+            </div>
+
+            <div class="rule" v-for="(r, i) in ui.rules" :key="r._id" :class="{off: !r.enabled}">
+              <div class="rule-h" @click="r._open = !r._open">
+                <span class="no">{{ i + 1 }}</span>
+                <label class="sw" @click.stop><input type="checkbox" v-model="r.enabled"><span
+                    class="tr"></span></label>
+                <span class="nm">{{ r.name || '（未命名）' }}</span>
+                <span class="sm">{{ ruleSummary(r) }}</span>
+                <button class="icon-btn" title="上移" :disabled="i===0" @click.stop="moveRule(i, -1)">▲</button>
+                <button class="icon-btn" title="下移" :disabled="i===ui.rules.length-1"
+                  @click.stop="moveRule(i, 1)">▼</button>
+                <span class="icon-btn">{{ r._open ? '收起' : '编辑' }}</span>
+              </div>
+              <div class="rule-b" v-if="r._open">
+                <div class="grid" style="margin-top:12px">
+                  <div class="field"><label>规则名称</label><input type="text" v-model="r.name"></div>
+                  <div class="field"><label>消息标签</label><input type="text" v-model="r.label"
+                      :placeholder="'留空用规则名：【' + (r.name || '…') + '】'">
+                    <div class="hint">消息开头【】里的文字</div>
+                  </div>
+                </div>
+
+                <h4>① 匹配条件<span class="hint" style="display:inline;margin-left:8px">下面的条件要同时满足</span></h4>
+                <div class="field">
+                  <label>关键词在哪里找</label>
+                  <div class="seg">
+                    <button :class="{on: r.match.scope==='title'}" @click="r.match.scope='title'">只看标题</button>
+                    <button :class="{on: r.match.scope==='all'}" @click="r.match.scope='all'">标题 + 正文</button>
+                  </div>
+                  <div class="hint">正文里常顺带写「领红包」「免费送」，只看标题误命中少很多</div>
+                </div>
+                <div class="grid" style="margin-top:12px">
+                  <div class="field">
+                    <label>包含任意一个关键词（{{ splitList(r._kw).length }} 个）</label>
+                    <textarea v-model="r._kw" placeholder="用逗号或换行分隔；留空表示不按关键词筛"></textarea>
+                  </div>
+                  <div class="field">
+                    <label>排除词（{{ splitList(r._nkw).length }} 个）</label>
+                    <textarea v-model="r._nkw" placeholder="出现任意一个就不命中"></textarea>
+                  </div>
+                </div>
+                <div class="field" style="margin-top:12px">
+                  <label>只要这些分类<span class="hint" style="display:inline;margin-left:6px">一个都不选 = 不限</span></label>
+                  <div class="chips">
+                    <button class="chip" v-for="c in categoryOptions(r)" :key="'i'+c"
+                      :class="{on: r.match.categories.includes(c)}" @click="toggle(r.match.categories, c)">{{ c
+                      }}</button>
+                  </div>
+                </div>
+                <div class="field" style="margin-top:12px">
+                  <label>排除这些分类</label>
+                  <div class="chips">
+                    <button class="chip" v-for="c in categoryOptions(r)" :key="'e'+c"
+                      :class="{on: r.match.exclude_categories.includes(c), bad: r.match.exclude_categories.includes(c)}"
+                      @click="toggle(r.match.exclude_categories, c)">{{ c }}</button>
+                  </div>
+                  <div class="hint">分类是线报酷自己的分类，列表来自最近拉到的线报</div>
+                </div>
+                <div class="grid" style="margin-top:12px">
+                  <div class="field">
+                    <label>标题价格不超过（元）</label>
+                    <input type="number" min="0" step="0.1" v-model="r._price" placeholder="留空 = 不限价格">
+                    <div class="hint" v-if="r._price !== ''">标题里没写价格的线报不会命中</div>
+                  </div>
+                </div>
+
+                <h4>② 内容要求</h4>
+                <div class="field">
+                  <label>没有链接、口令的纯文字帖</label>
+                  <div class="seg">
+                    <button :class="{on: r._text==='inherit'}" @click="r._text='inherit'">跟随全局（{{ ui.skip_no_action ?
+                      '不发' : '发' }}）</button>
+                    <button :class="{on: r._text==='yes'}" @click="r._text='yes'">发</button>
+                    <button :class="{on: r._text==='no'}" @click="r._text='no'">不发</button>
+                  </div>
+                  <div class="hint">羊毛帖常常只有文字说明，建议选「发」</div>
+                </div>
+
+                <h4>③ AI 审核</h4>
+                <div class="alert warn" v-if="r.ai_review.enabled && !ui.ai_review.enabled" style="margin-bottom:10px">
+                  AI 审核总开关是关的，这条规则目前不会审核。去「AI」页打开。</div>
+                <label class="sw"><input type="checkbox" v-model="r.ai_review.enabled"><span class="tr"></span><span
+                    class="t">命中后交给 AI 判断值不值得发</span></label>
+                <div v-if="r.ai_review.enabled" style="margin-top:12px">
+                  <div class="grid">
+                    <div class="field">
+                      <label>用哪套 AI 接口</label>
+                      <select v-model="r.ai_review.profile">
+                        <option value="">默认（{{ ui.ai_review.profile }}）</option>
+                        <option v-for="p in ui._profiles" :key="p._id" :value="p.name">{{ p.name }}</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field" style="margin-top:12px">
+                    <label>审核标准</label>
+                    <textarea v-model="r.ai_review.prompt" rows="4"
+                      :placeholder="'留空用默认审核标准：' + ui.ai_review.prompt"></textarea>
+                    <div class="hint">写清楚什么样的通过、什么样的不通过。程序会自动要求 AI 按固定格式回答，不用写格式要求。</div>
+                  </div>
+                </div>
+
+                <div class="sep"></div>
+                <div class="row" style="justify-content:space-between">
+                  <span class="hint">规则改完记得点底部「保存」</span>
+                  <button class="btn danger sm" @click="removeRule(i)">删除这条规则</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-top:18px">
+              <div class="card-h">
+                <h2>试一试<span class="sub">手写一条线报，看会命中哪条规则、AI 怎么判断（用的是页面上还没保存的规则）</span></h2>
+              </div>
+              <div class="card-b">
+                <div class="grid">
+                  <div class="field"><label>标题</label><input type="text" v-model="trial.title" placeholder="例如：云闪付20红包">
+                  </div>
+                  <div class="field">
+                    <label>分类</label>
+                    <select v-model="trial.category">
+                      <option value="">（不填）</option>
+                      <option v-for="c in allCategories" :key="c" :value="c">{{ c }}</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field" style="margin-top:12px"><label>正文</label><textarea v-model="trial.text" rows="3"
+                    placeholder="可以不填"></textarea></div>
+                <div class="row" style="margin-top:12px">
+                  <button class="btn" @click="testRule" :disabled="busy.trial">{{ busy.trial ? '判断中…' : '试一试'
+                    }}</button>
+                  <span class="hint">不会去重、转链和发送，只跑：变体还原 → 规则匹配 → 内容要求 → AI 审核</span>
+                </div>
+                <div v-if="trial.result" class="alert" :class="trial.result.passed ? 'info' : 'warn'"
+                  style="margin:12px 0 0">
+                  <div><b>{{ trial.result.label }}</b><span v-if="trial.result.rule">　命中规则「{{ trial.result.rule
+                      }}」</span></div>
+                  <div v-if="trial.result.reason">{{ shortReason(trial.result.reason) }}</div>
+                  <div v-if="trial.result.detail">AI：{{ trial.result.detail }}</div>
+                  <div v-if="trial.result.error">{{ trial.result.error }}</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== AI ==================== -->
+          <section v-show="tab==='ai'">
+            <div class="head">
+              <div>
+                <h1>AI</h1>
+                <p>先在「接口」里配好一套或几套 AI，再分别指定审核和排版用哪套</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>AI 审核<span class="sub">规则命中后，让 AI 判断这条值不值得发</span></h2>
+                <label class="sw"><input type="checkbox" v-model="ui.ai_review.enabled"><span class="tr"></span><span
+                    class="t">{{ ui.ai_review.enabled ? '已开启' : '已关闭' }}</span></label>
+              </div>
+              <div class="card-b">
+                <div class="hint" style="margin:0 0 12px">开启审核的规则：
+                  <span v-if="!reviewRules.length">没有。在「规则」页里给规则打开 AI 审核。</span>
+                  <span v-for="n in reviewRules" :key="n" class="tag acc" style="margin-right:4px">{{ n }}</span>
+                </div>
+                <div class="grid">
+                  <div class="field">
+                    <label>默认接口</label>
+                    <select v-model="ui.ai_review.profile">
+                      <option v-for="p in ui._profiles" :key="p._id" :value="p.name">{{ p.name }}</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>AI 出错、超时、回答格式不对时</label>
+                    <select v-model="ui.ai_review.on_error">
+                      <option value="pass">放行（照常发送）</option>
+                      <option value="skip">不发</option>
+                    </select>
+                  </div>
+                  <div class="field"><label>出错后重试次数</label><input type="number" min="0" max="5"
+                      v-model.number="ui.ai_review.retries"></div>
+                  <div class="field"><label>送给 AI 的正文最多字数</label><input type="number" min="100" step="100"
+                      v-model.number="ui.ai_review.max_chars"></div>
+                </div>
+                <div class="field" style="margin-top:12px">
+                  <div class="row" style="justify-content:space-between"><label>默认审核标准<span class="hint"
+                        style="display:inline;margin-left:6px">规则没写自己的标准时用这个</span></label><button class="icon-btn"
+                      @click="ui.ai_review.prompt = defaults.review_prompt">恢复默认</button></div>
+                  <textarea v-model="ui.ai_review.prompt" rows="4"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>AI 排版<span class="sub">把正文整理得更干净；链接和口令始终由程序拼接，AI 碰不到</span></h2>
+                <label class="sw"><input type="checkbox" v-model="ui.enable_ai_layout"><span class="tr"></span><span
+                    class="t">{{ ui.enable_ai_layout ? '已开启' : '已关闭' }}</span></label>
+              </div>
+              <div class="card-b">
+                <div class="grid">
+                  <div class="field"><label>使用接口</label><select v-model="ui.ai_layout.profile">
+                      <option v-for="p in ui._profiles" :key="p._id" :value="p.name">{{ p.name }}</option>
+                    </select></div>
+                </div>
+                <div class="field" style="margin-top:12px">
+                  <div class="row" style="justify-content:space-between"><label>排版要求</label><button class="icon-btn"
+                      @click="ui.ai_layout.prompt = defaults.layout_prompt">恢复默认</button></div>
+                  <textarea v-model="ui.ai_layout.prompt" rows="4"></textarea>
+                  <div class="hint">AI 排版失败或结果里带了链接、口令时，会自动退回普通排版</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>接口<span class="sub">OpenAI 兼容接口，可以配多套</span></h2><button class="btn ghost sm"
+                  @click="addProfile">新增接口</button>
+              </div>
+              <div class="card-b">
+                <div v-if="!ui._profiles.length" class="empty">还没有接口</div>
+                <div v-for="(p, i) in ui._profiles" :key="p._id">
+                  <div class="sep" v-if="i"></div>
+                  <div class="row" style="justify-content:space-between;margin-bottom:10px">
+                    <div class="row">
+                      <b>{{ p.name || '（未命名）' }}</b>
+                      <span class="tag acc" v-for="u in profileUsage(p.name)" :key="u">{{ u }}</span>
+                    </div>
+                    <div class="row">
+                      <button class="btn ghost sm" @click="testProfile(p)" :disabled="p._busy">{{ p._busy ? '测试中…' :
+                        '测试连接' }}</button>
+                      <button class="btn danger sm" @click="removeProfile(i)">删除</button>
+                    </div>
+                  </div>
+                  <div class="grid">
+                    <div class="field"><label>名称</label><input type="text" v-model="p.name">
+                      <div class="hint warn"
+                        v-if="p.name !== p._key_from && p._key_from && profileUsage(p._key_from).length">改名后，引用旧名字的地方也要改
+                      </div>
+                    </div>
+                    <div class="field"><label>接口地址</label><input type="text" v-model="p.base_url"
+                        placeholder="https://…/v1"></div>
+                    <div class="field"><label>模型</label><input type="text" v-model="p.model"></div>
+                    <div class="field"><label>API Key</label><input type="password" v-model="p.api_key"
+                        :placeholder="p.api_key_set ? '已设置（留空不修改）' : '粘贴 Key'" autocomplete="new-password"></div>
+                    <div class="field"><label>超时（秒）</label><input type="number" min="3" v-model.number="p.timeout">
+                    </div>
+                    <div class="field"><label>温度</label><input type="number" min="0" max="2" step="0.1"
+                        v-model.number="p.temperature">
+                      <div class="hint">审核固定用 0，这里只影响排版</div>
+                    </div>
+                  </div>
+                  <div v-if="p._test" class="alert" :class="p._test.ok ? 'info' : 'bad'" style="margin:10px 0 0">
+                    <span v-if="p._test.ok">连接正常，用时 {{ p._test.seconds }} 秒，回复：{{ p._test.reply }}</span>
+                    <span v-else>连接失败<span v-if="p._test.seconds">（{{ p._test.seconds }} 秒）</span>：{{ p._test.error
+                      }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 消息处理 ==================== -->
+          <section v-show="tab==='process'">
+            <div class="head">
+              <div>
+                <h1>消息处理</h1>
+                <p>命中规则之后，按顺序做：内容过滤 → 去重 → （AI 审核）→ 转链和配图 → 文字替换 → 发送</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>内容过滤</h2>
+              </div>
+              <div class="card-b">
+                <div class="opt">
+                  <div>
+                    <div class="o-t">跳过纯文字帖（全局默认）</div>
+                    <div class="o-d">没有链接、口令、小程序的帖子不发。规则里可以单独设置</div>
+                  </div>
+                  <div class="o-c"><label class="sw"><input type="checkbox" v-model="ui.skip_no_action"><span
+                        class="tr"></span></label></div>
+                </div>
+                <div class="opt">
+                  <div>
+                    <div class="o-t">内容太单薄的不发</div>
+                    <div class="o-d">没有链接、而且有效文字少于这个字数（例如只写了「如图」）</div>
+                  </div>
+                  <div class="o-c"><input type="number" min="0" v-model.number="ui.min_prose_chars"><span
+                      class="hint">字</span></div>
+                </div>
+                <div class="opt">
+                  <div>
+                    <div class="o-t">发送合集帖</div>
+                    <div class="o-d">一帖里链接很多、又没有一个是具体商品（活动会场拼盘），标为【合集】</div>
+                  </div>
+                  <div class="o-c"><label class="sw"><input type="checkbox" v-model="ui.enable_roundup"><span
+                        class="tr"></span></label></div>
+                </div>
+                <div class="opt">
+                  <div>
+                    <div class="o-t">合集判定：链接数至少</div>
+                    <div class="o-d">达到这个数且没有具体商品，算合集帖</div>
+                  </div>
+                  <div class="o-c"><input type="number" min="2" v-model.number="ui.roundup_min_links"><span
+                      class="hint">个</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>去重<span class="sub">同一个活动常被好几个人重复发，标题相似的只发第一条</span></h2>
+                <label class="sw"><input type="checkbox" v-model="ui.dedupe.enabled"><span class="tr"></span><span
+                    class="t">{{ ui.dedupe.enabled ? '已开启' : '已关闭' }}</span></label>
+              </div>
+              <div class="card-b" v-if="ui.dedupe.enabled">
+                <div class="opt">
+                  <div>
+                    <div class="o-t">和多久以内发过的比</div>
+                    <div class="o-d">超过这个时间再出现，算新的一条</div>
+                  </div>
+                  <div class="o-c"><input type="number" min="1" v-model.number="ui.dedupe.window_hours"><span
+                      class="hint">小时</span></div>
+                </div>
+                <div class="opt">
+                  <div>
+                    <div class="o-t">相似度：{{ Math.round(ui.dedupe.similarity * 100) }}%</div>
+                    <div class="o-d">两个标题对上的字数占较短那个的比例达到这个值算重复。误判多就调高，漏判多就调低</div>
+                  </div>
+                  <div class="o-c"><input type="range" min="0.6" max="1" step="0.01"
+                      v-model.number="ui.dedupe.similarity" style="width:160px"></div>
+                </div>
+                <div class="opt">
+                  <div>
+                    <div class="o-t">短标题保护</div>
+                    <div class="o-d">较短的标题不到这么多字时，只有完全一样才算重复</div>
+                  </div>
+                  <div class="o-c"><input type="number" min="1" v-model.number="ui.dedupe.min_chars"><span
+                      class="hint">字</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>转链和配图</h2>
+              </div>
+              <div class="card-b">
+                <div class="opt">
+                  <div>
+                    <div class="o-t">转链</div>
+                    <div class="o-d">把京东、淘宝链接换成自己的推广链接，失败时保留原链接。账号在「连接与账号」页</div>
+                  </div>
+                  <div class="o-c"><label class="sw"><input type="checkbox" v-model="ui.enable_convert"><span
+                        class="tr"></span></label></div>
+                </div>
+                <div class="opt">
+                  <div>
+                    <div class="o-t">淘宝发送形式</div>
+                    <div class="o-d">淘宝链接在 QQ 里打不开，一般只发口令</div>
+                  </div>
+                  <div class="o-c"><select v-model="ui.tb_link_mode" style="width:150px">
+                      <option value="tpwd">只发淘口令</option>
+                      <option value="link">链接 + 淘口令</option>
+                    </select></div>
+                </div>
+                <div class="opt">
+                  <div>
+                    <div class="o-t">每条最多保留链接数</div>
+                    <div class="o-d">主商品和凑单推荐各自计算</div>
+                  </div>
+                  <div class="o-c"><input type="number" min="1" v-model.number="ui.max_links_per_post"><span
+                      class="hint">个</span></div>
+                </div>
+                <div class="opt">
+                  <div>
+                    <div class="o-t">配商品图</div>
+                    <div class="o-d">第一张图和文字合成一条消息发出</div>
+                  </div>
+                  <div class="o-c"><label class="sw"><input type="checkbox" v-model="ui.enable_image"><span
+                        class="tr"></span></label></div>
+                </div>
+                <div class="opt">
+                  <div>
+                    <div class="o-t">每条最多配图数</div>
+                    <div class="o-d"></div>
+                  </div>
+                  <div class="o-c"><input type="number" min="1" v-model.number="ui.max_images_per_post"><span
+                      class="hint">张</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>文字替换</h2>
+              </div>
+              <div class="card-b">
+                <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+                  <div>
+                    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+                      <label class="sw"><input type="checkbox" v-model="ui.text_replace.normalize"><span
+                          class="tr"></span><span class="t"><b>收进来时还原</b></span></label>
+                      <span class="row"><button class="icon-btn"
+                          @click="ui._norm = mapRows(defaults.normalize_map)">恢复默认</button><button class="icon-btn"
+                          @click="ui._norm.push({k:'',v:'',_id:uid()})">＋ 加一行</button></span>
+                    </div>
+                    <div class="hint" style="margin-bottom:8px">原帖里的变体写法 → 正常字，规则和价格识别才认得（例如 1亓 → 1元）</div>
+                    <table class="kv-table">
+                      <tr v-for="(row, i) in ui._norm" :key="row._id">
+                        <td><input type="text" v-model="row.k" placeholder="原帖写法"></td>
+                        <td style="width:20px;color:var(--faint)">→</td>
+                        <td><input type="text" v-model="row.v" placeholder="还原成（可留空=删除）"></td>
+                        <td><button class="icon-btn" @click="ui._norm.splice(i,1)">✕</button></td>
+                      </tr>
+                    </table>
+                  </div>
+                  <div>
+                    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+                      <label class="sw"><input type="checkbox" v-model="ui.text_replace.obfuscate"><span
+                          class="tr"></span><span class="t"><b>发出去前替换</b></span></label>
+                      <span class="row"><button class="icon-btn"
+                          @click="ui._obf = mapRows(defaults.obfuscate_map)">恢复默认</button><button class="icon-btn"
+                          @click="ui._obf.push({k:'',v:'',_id:uid()})">＋ 加一行</button></span>
+                    </div>
+                    <div class="hint" style="margin-bottom:8px">只替换标题和正文，链接、口令所在的行不动</div>
+                    <table class="kv-table">
+                      <tr v-for="(row, i) in ui._obf" :key="row._id">
+                        <td><input type="text" v-model="row.k" placeholder="原文"></td>
+                        <td style="width:20px;color:var(--faint)">→</td>
+                        <td><input type="text" v-model="row.v" placeholder="替换成"></td>
+                        <td><button class="icon-btn" @click="ui._obf.splice(i,1)">✕</button></td>
+                      </tr>
+                    </table>
+                  </div>
+                </div>
+                <div class="hint warn" style="margin-top:12px">用变体字绕开 QQ 文字检查可能违反平台规则。机器人收到警告的话，关掉「发出去前替换」。</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 连接与账号 ==================== -->
+          <section v-show="tab==='connect'">
+            <div class="head">
+              <div>
+                <h1>连接与账号</h1>
+                <p>机器人、线报来源、推送接口和转链账号</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>QQ 机器人</h2><span class="tag" :class="st.ws_online ? 'ok' : 'bad'">{{ st.ws_online ? '在线' : '离线'
+                  }}</span>
+              </div>
+              <div class="card-b">
+                <div class="grid">
+                  <div class="field"><label>AppID</label><input type="text" v-model="ui.app_id"></div>
+                  <div class="field"><label>AppSecret</label><input type="password" v-model="ui.app_secret"
+                      :placeholder="ui.app_secret_set ? '已设置（留空不修改）' : '未设置'" autocomplete="new-password"></div>
+                  <div class="field"><label>目标群</label><input type="text" readonly
+                      :value="st.group_openid_set ? '已自动捕获' : '未捕获：把机器人拉进群，在群里 @ 它一次'"></div>
+                </div>
+                <div class="hint">改了 AppID / AppSecret 不用重启，下次刷新登录凭证时自动用新的；机器人在线状态要等重新连接后才会变。</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>线报来源</h2>
+              </div>
+              <div class="card-b">
+                <div class="opt">
+                  <div>
+                    <div class="o-t">默认拉取间隔</div>
+                    <div class="o-d">来源没有单独设置间隔时用这个，最少 10 秒</div>
+                  </div>
+                  <div class="o-c"><input type="number" min="10" v-model.number="ui.xianbao_poll_seconds"><span
+                      class="hint">秒</span></div>
+                </div>
+                <div class="opt" v-for="s in ui.sources" :key="s.id">
+                  <div>
+                    <div class="o-t">{{ s.name || s.id }} <span class="tag">{{ s.type }}</span></div>
+                    <div class="o-d">进度 ID：{{ (st.cursors || {})[s.id] || '还没开始' }}</div>
+                  </div>
+                  <div class="o-c">
+                    <input type="number" min="10" v-model="s.interval" placeholder="默认" style="width:90px"><span
+                      class="hint">秒</span>
+                    <label class="sw"><input type="checkbox" v-model="s.enabled"><span class="tr"></span></label>
+                  </div>
+                </div>
+                <div class="hint">新增或删除来源需要改 config.json 并重启程序，说明见 README。</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>推送接口 /push<span class="sub">外部脚本把内容推进来，原样转发到群里</span></h2>
+              </div>
+              <div class="card-b">
+                <div class="grid">
+                  <div class="field">
+                    <label>推送密钥</label>
+                    <div class="row"><input type="text" class="grow" v-model="ui.push_key"
+                        placeholder="留空则拒绝所有推送"><button class="btn ghost sm"
+                        @click="ui.push_key = randomKey()">随机生成</button></div>
+                  </div>
+                  <div class="field"><label>监听地址</label><input type="text" v-model="ui.push_host">
+                    <div class="hint warn" v-if="ui.push_host !== '127.0.0.1'">不是 127.0.0.1 时，管理台也会暴露到外网，而且没有登录保护</div>
+                  </div>
+                  <div class="field"><label>端口</label><input type="number" v-model.number="ui.push_port">
+                    <div class="hint">改地址或端口要重启程序</div>
+                  </div>
+                </div>
+                <div class="field" style="margin-top:12px">
+                  <label>调用示例（PowerShell）</label>
+                  <textarea readonly rows="2" :value="pushExample"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
+                <h2>转链账号（折淘客）</h2>
+              </div>
+              <div class="card-b">
+                <div class="grid">
+                  <div class="field"><label>折淘客 AppKey</label><input type="password" v-model="ui.ztk_appkey"
+                      :placeholder="ui.ztk_appkey_set ? '已设置（留空不修改）' : '未设置'" autocomplete="new-password"></div>
+                  <div class="field"><label>淘宝 SID（导购）</label><input type="text" v-model="ui.ztk_sid_tb"></div>
+                  <div class="field"><label>淘宝 PID</label><input type="text" v-model="ui.tb_pid"></div>
+                  <div class="field"><label>京东 unionId</label><input type="text" v-model="ui.jd_union_id"></div>
+                </div>
+                <div class="sep"></div>
+                <label class="lbl">测试转链（用已保存的账号）</label>
+                <div class="row">
+                  <input type="text" class="grow" v-model="testLink"
+                    placeholder="https://u.jd.com/… 或 https://m.tb.cn/…" @keyup.enter="testConvert">
+                  <button class="btn ghost" @click="testConvert" :disabled="busy.conv">{{ busy.conv ? '转链中…' : '转链'
+                    }}</button>
+                </div>
+                <div v-if="conv" class="alert info" style="margin:10px 0 0">
+                  <div>{{ conv.converted ? '推广链接：' + conv.converted : (conv.converted === false ? '口令模式，不输出链接' :
+                    '没转成（不是单品，或账号/接口有问题），会保留原链接') }}</div>
+                  <div v-if="conv.extra">{{ conv.extra }}</div>
+                  <img v-if="conv.image" :src="conv.image" style="max-width:220px;border-radius:8px;margin-top:8px">
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 日志 ==================== -->
+          <section v-show="tab==='logs'">
+            <div class="head">
+              <div>
+                <h1>日志</h1>
+                <p>最新的在最下面</p>
+              </div>
+              <div class="row">
+                <input type="text" v-model="logFilter" placeholder="筛选关键字" style="width:160px">
+                <label class="sw"><input type="checkbox" v-model="logErrOnly"><span class="tr"></span><span
+                    class="t">只看异常</span></label>
+                <label class="sw"><input type="checkbox" v-model="autoLogs"><span class="tr"></span><span
+                    class="t">自动刷新</span></label>
+                <button class="btn ghost" @click="loadLogs">刷新</button>
+                <button class="btn danger" @click="clearLogs">清空</button>
+              </div>
+            </div>
+            <pre class="logbox" ref="logBox"><span v-for="(l, i) in logLines" :key="i" :class="logCls(l)">{{ l }}
+</span></pre>
+          </section>
+
+        </div>
       </main>
+    </div>
+
+    <div class="savebar" v-if="ui && (dirty || saveErrors.length)">
+      <div class="msg">
+        <template v-if="saveErrors.length"><b style="color:var(--bad)">保存失败：</b>
+          <span v-for="e in saveErrors" :key="e.loc + e.msg">{{ errorText(e) }}；</span>
+        </template>
+        <template v-else>有未保存的修改</template>
+      </div>
+      <button class="btn ghost" @click="resetUI">撤销修改</button>
+      <button class="btn" @click="save" :disabled="busy.save || !dirty">{{ busy.save ? '保存中…' : '保存' }}</button>
     </div>
   </div>
   <div id="toast"></div>
-  <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
   <script>
-    const { createApp, ref, reactive, onMounted, watch, nextTick } = Vue;
-    createApp({
-      setup() {
-        const tab = ref('home');
-        const status = reactive({ ws_online: false, group_openid_set: false, seen_id: 0, started_at: 0, last_poll_at: 0, last_poll_sent: 0, last_error: '' });
-        const cfg = reactive({
-          groupsText: '', xianbao_poll_seconds: 60, push_key: '',
-          ztk_appkey: '', ztk_sid_tb: '', tb_pid: '', jd_union_id: '',
-          app_id: '', app_secret: '',
-          enable_convert: true, enable_image: true, enable_roundup: true, skip_no_action: true,
-          enable_ai_layout: false, enable_ai_review: false, ai_base_url: '', ai_model: '', ai_api_key: '',
-          roundup_min_links: 3, max_links_per_post: 3, max_images_per_post: 3,
-          min_prose_chars: 12, tb_link_mode: 'tpwd'
-        });
-        const logs = ref('');
-        const autoLogs = ref(true);
-        const logBox = ref(null);
-        const testText = ref('线报小助手在线');
-        const testLink = ref('');
-        const convMsg = ref(''); const convExtra = ref(''); const convImg = ref('');
-        const aiKeySet = ref(false);
-        const polling = ref(false); const saving = ref(false); const convBusy = ref(false);
-        const NL = String.fromCharCode(10);
-
-        function toast(msg) {
-          const el = document.getElementById('toast');
-          el.textContent = msg; el.classList.add('show');
-          clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200);
-        }
-        async function jget(u) { const r = await fetch(u); return r.json(); }
-        async function jpost(u, b) { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }); return r.json(); }
-        function fmt(t) { return t ? new Date(t * 1000).toLocaleString() : '—'; }
-
-        async function loadStatus() { try { Object.assign(status, await jget('/api/status')); } catch (e) { } }
-        async function loadConfig() {
-          try {
-            const c = await jget('/api/config');
-            cfg.groupsText = (c.xianbao_groups || []).map(g => g.name + ':' + g.keywords.join(',')).join(NL);
-            cfg.xianbao_poll_seconds = c.xianbao_poll_seconds || 60;
-            cfg.push_key = c.push_key || '';
-            cfg.ztk_appkey = c.ztk_appkey || ''; cfg.ztk_sid_tb = c.ztk_sid_tb || '';
-            cfg.tb_pid = c.tb_pid || ''; cfg.jd_union_id = c.jd_union_id || '';
-            cfg.app_id = c.app_id || '';
-            cfg.enable_convert = c.enable_convert !== false;
-            cfg.enable_image = c.enable_image !== false;
-            cfg.enable_roundup = c.enable_roundup !== false;
-            cfg.skip_no_action = c.skip_no_action !== false;
-            cfg.roundup_min_links = c.roundup_min_links || 3;
-            cfg.max_links_per_post = c.max_links_per_post || 3;
-            cfg.max_images_per_post = c.max_images_per_post || 3;
-            cfg.min_prose_chars = (c.min_prose_chars === undefined ? 12 : c.min_prose_chars);
-            cfg.tb_link_mode = c.tb_link_mode || 'tpwd';
-            cfg.enable_ai_layout = c.enable_ai_layout === true;
-            cfg.enable_ai_review = c.enable_ai_review === true;
-            cfg.ai_base_url = c.ai_base_url || 'https://api.tokenrouter.com/v1';
-            cfg.ai_model = c.ai_model || 'deepseek/deepseek-v4.1-flash-1017-free';
-            aiKeySet.value = c.ai_api_key_set === true;
-          } catch (e) { }
-        }
-        async function saveConfig() {
-          const groups = cfg.groupsText.split(NL).filter(x => x.trim()).map(line => {
-            let i = line.indexOf(':'); if (i < 0) i = line.indexOf('：');
-            return { name: line.slice(0, i).trim(), keywords: line.slice(i + 1).split(/[,，]/).map(x => x.trim()).filter(Boolean) };
-          });
-          const body = {
-            xianbao_groups: groups,
-            xianbao_poll_seconds: cfg.xianbao_poll_seconds,
-            push_key: cfg.push_key.trim(),
-            ztk_appkey: cfg.ztk_appkey.trim(), ztk_sid_tb: cfg.ztk_sid_tb.trim(),
-            tb_pid: cfg.tb_pid.trim(), jd_union_id: cfg.jd_union_id.trim(),
-            app_id: cfg.app_id.trim(),
-            enable_convert: cfg.enable_convert, enable_image: cfg.enable_image,
-            enable_roundup: cfg.enable_roundup, skip_no_action: cfg.skip_no_action,
-            roundup_min_links: cfg.roundup_min_links, max_links_per_post: cfg.max_links_per_post,
-            max_images_per_post: cfg.max_images_per_post, min_prose_chars: cfg.min_prose_chars,
-            tb_link_mode: cfg.tb_link_mode,
-            enable_ai_layout: cfg.enable_ai_layout,
-            enable_ai_review: cfg.enable_ai_review,
-            ai_base_url: cfg.ai_base_url.trim(),
-            ai_model: cfg.ai_model.trim()
-          };
-          if (cfg.ai_api_key.trim()) body.ai_api_key = cfg.ai_api_key.trim();
-          if (cfg.app_secret.trim()) body.app_secret = cfg.app_secret.trim();
-          saving.value = true;
-          try { const r = await jpost('/api/config', body); toast(r.ok ? '配置已保存' : '保存失败'); if (r.ok) cfg.app_secret = ''; }
-          catch (e) { toast('保存失败'); }
-          saving.value = false;
-        }
-        async function loadLogs() {
-          try {
-            const r = await jget('/api/logs');
-            logs.value = r.logs || '（暂无日志）';
-            await nextTick();
-            if (logBox.value) logBox.value.scrollTop = logBox.value.scrollHeight;
-          } catch (e) { }
-        }
-        async function clearLogs() { await jpost('/api/clear-logs'); logs.value = ''; toast('日志已清空'); }
-        async function pollNow() {
-          polling.value = true;
-          try { await jpost('/api/poll-now'); toast('已触发一轮拉取'); setTimeout(loadStatus, 1500); }
-          catch (e) { toast('触发失败'); }
-          polling.value = false;
-        }
-        async function testPush() {
-          const t = testText.value.trim(); if (!t) return;
-          try { const r = await jpost('/api/test-push', { text: t }); toast('测试推送结果 HTTP ' + r.status); }
-          catch (e) { toast('推送失败'); }
-        }
-        async function testConvert() {
-          const link = testLink.value.trim(); if (!link) return;
-          convBusy.value = true; convMsg.value = '转链中…'; convExtra.value = ''; convImg.value = '';
-          try {
-            const r = await jpost('/api/test-convert', { link });
-            convMsg.value = r.converted ? ('转链结果：' + r.converted) : '未转链（保留原链接，可能不是单品或转链失败）';
-            convExtra.value = r.extra || '';
-            convImg.value = r.image || '';
-          } catch (e) { convMsg.value = '转链请求失败'; }
-          convBusy.value = false;
-        }
-
-        watch(tab, v => { if (v === 'logs') loadLogs(); });
-        onMounted(() => {
-          const boot = document.getElementById('boot'); if (boot) boot.style.display = 'none';
-          loadStatus(); loadConfig();
-          setInterval(loadStatus, 10000);
-          setInterval(() => { if (tab.value === 'logs' && autoLogs.value) loadLogs(); }, 5000);
-        });
-        return {
-          tab, status, cfg, logs, autoLogs, logBox, testText, testLink, convMsg, convExtra, convImg,
-          aiKeySet, polling, saving, convBusy, fmt, loadStatus, loadLogs, clearLogs, saveConfig, pollNow, testPush, testConvert
-        };
+    // 加载 Vue：jsdelivr 不通时依次换 unpkg、bootcdn
+    (function () {
+      var srcs = [
+        'https://cdn.jsdelivr.net/npm/vue@3.4.38/dist/vue.global.prod.js',
+        'https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js',
+        'https://cdn.bootcdn.net/ajax/libs/vue/3.4.38/vue.global.prod.min.js'
+      ];
+      function next(i) {
+        if (i >= srcs.length) { document.getElementById('boot').textContent = '页面框架加载失败：这台机器访问不了外网的 CDN。'; return; }
+        var s = document.createElement('script');
+        s.src = srcs[i];
+        s.onload = start;
+        s.onerror = function () { next(i + 1); };
+        document.head.appendChild(s);
       }
-    }).mount('#app');
+      next(0);
+    })();
+
+    function start() {
+      const { createApp, ref, reactive, computed, watch, nextTick, onMounted } = Vue;
+
+      let _uid = 0;
+      const uid = () => 'u' + (++_uid);
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+      const splitList = (s) => String(s || '').split(/[,，、\n]+/).map(x => x.trim()).filter(Boolean);
+      const joinList = (a) => (a || []).join('，');
+      const mapRows = (m) => Object.entries(m || {}).map(([k, v]) => ({ k, v, _id: uid() }));
+
+      // 后端配置 → 页面编辑用的结构（列表字段变成文本、字典变成行）
+      function toUI(s) {
+        const u = clone(s);
+        u.rules = s.rules.map(r => {
+          const x = clone(r);
+          x._id = uid();
+          x._open = false;
+          x._kw = joinList(r.match.any_keywords);
+          x._nkw = joinList(r.match.none_keywords);
+          x._price = r.match.max_price == null ? '' : String(r.match.max_price);
+          x._text = r.allow_text_only == null ? 'inherit' : (r.allow_text_only ? 'yes' : 'no');
+          x.match.categories = x.match.categories || [];
+          x.match.exclude_categories = x.match.exclude_categories || [];
+          return x;
+        });
+        u._profiles = Object.entries(s.ai_profiles || {}).map(([name, p]) => ({ ...clone(p), name, _key_from: name, _id: uid(), _test: null, _busy: false }));
+        delete u.ai_profiles;
+        u.sources = (s.sources || []).map(x => ({ ...x, interval: x.interval == null ? '' : x.interval }));
+        u._norm = mapRows(s.text_replace.normalize_map);
+        u._obf = mapRows(s.text_replace.obfuscate_map);
+        return u;
+      }
+
+      // 页面结构 → 提交给后端的配置
+      function fromUI(u) {
+        const s = {};
+        for (const [k, v] of Object.entries(u)) if (!k.startsWith('_')) s[k] = clone(v);
+        s.rules = u.rules.map(r => {
+          const x = {};
+          for (const [k, v] of Object.entries(r)) if (!k.startsWith('_')) x[k] = clone(v);
+          x.match.any_keywords = splitList(r._kw);
+          x.match.none_keywords = splitList(r._nkw);
+          x.match.max_price = r._price === '' || r._price == null ? null : Number(r._price);
+          x.allow_text_only = r._text === 'inherit' ? null : r._text === 'yes';
+          return x;
+        });
+        s.ai_profiles = {};
+        for (const p of u._profiles) {
+          const x = {};
+          for (const [k, v] of Object.entries(p)) if (!k.startsWith('_') && k !== 'name') x[k] = clone(v);
+          x._key_from = p._key_from || '';
+          s.ai_profiles[p.name.trim()] = x;
+        }
+        s.sources = u.sources.map(x => ({ ...x, interval: x.interval === '' || x.interval == null ? null : Number(x.interval) }));
+        s.text_replace.normalize_map = Object.fromEntries(u._norm.filter(r => r.k).map(r => [r.k, r.v]));
+        s.text_replace.obfuscate_map = Object.fromEntries(u._obf.filter(r => r.k).map(r => [r.k, r.v]));
+        return s;
+      }
+
+      createApp({
+        setup() {
+          const tabs = [
+            { id: 'home', name: '概览' }, { id: 'rules', name: '规则' }, { id: 'ai', name: 'AI' },
+            { id: 'process', name: '消息处理' }, { id: 'connect', name: '连接与账号' }, { id: 'logs', name: '日志' },
+          ];
+          // 地址栏 #页面，#rules/2 表示打开规则页并展开第 2 条
+          const [hashTab, hashArg] = location.hash.slice(1).split('/');
+          const tab = ref(tabs.some(t => t.id === hashTab) ? hashTab : 'home');
+          watch(tab, v => { location.hash = v; if (v === 'logs') loadLogs(); });
+
+          const st = reactive({ ws_online: false, group_openid_set: false, counters: {}, recent: [], categories: [], outcome_labels: {}, cursors: {}, now: Date.now() / 1000, started_at: 0, last_poll_at: 0, fetched: 0 });
+          const ui = ref(null);
+          const baseline = ref('');
+          const serverWarnings = ref([]);
+          const defaults = reactive({ review_prompt: '', layout_prompt: '', normalize_map: {}, obfuscate_map: {} });
+          const saveErrors = ref([]);
+          const busy = reactive({ save: false, poll: false, push: false, conv: false, trial: false });
+          let savedSettings = null;
+
+          function toast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg; el.classList.add('show');
+            clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2400);
+          }
+          async function api(method, url, body) {
+            const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+            let data = {};
+            try { data = await r.json(); } catch (e) { }
+            return { status: r.status, data };
+          }
+
+          // ---- 配置 ----
+          function applySettings(s, warns) {
+            savedSettings = s;
+            ui.value = toUI(s);
+            baseline.value = JSON.stringify(fromUI(ui.value));
+            serverWarnings.value = warns || [];
+            saveErrors.value = [];
+          }
+          async function loadSettings() {
+            const { data } = await api('GET', '/api/settings');
+            Object.assign(defaults, data.defaults || {});
+            applySettings(data.settings, data.warnings);
+          }
+          const dirty = computed(() => ui.value && JSON.stringify(fromUI(ui.value)) !== baseline.value);
+          function resetUI() { applySettings(savedSettings, serverWarnings.value); toast('已撤销修改'); }
+          async function save() {
+            const names = ui.value._profiles.map(p => p.name.trim());
+            if (names.some(n => !n)) { toast('有 AI 接口没填名称'); tab.value = 'ai'; return; }
+            if (new Set(names).size !== names.length) { toast('AI 接口名称有重复'); tab.value = 'ai'; return; }
+            if (ui.value.rules.some(r => !String(r.name || '').trim())) { toast('有规则没填名称'); tab.value = 'rules'; return; }
+            busy.save = true;
+            const { status, data } = await api('PUT', '/api/settings', { settings: fromUI(ui.value) });
+            busy.save = false;
+            if (status === 200 && data.ok) {
+              const open = new Set(ui.value.rules.filter(r => r._open).map(r => r.name));
+              applySettings(data.settings, data.warnings);
+              ui.value.rules.forEach(r => { r._open = open.has(r.name); });
+              toast('已保存，立即生效');
+              loadStatus();
+            } else {
+              saveErrors.value = data.errors || [{ loc: '', msg: '保存失败（HTTP ' + status + '）' }];
+            }
+          }
+          const FIELD_NAMES = {
+            rules: '规则', match: '匹配条件', max_price: '价格上限', ai_profiles: 'AI 接口', timeout: '超时', temperature: '温度',
+            ai_review: 'AI 审核', retries: '重试次数', max_chars: '正文最多字数', dedupe: '去重', window_hours: '时间窗口',
+            similarity: '相似度', min_chars: '短标题字数', xianbao_poll_seconds: '拉取间隔', push_port: '端口', sources: '来源',
+            interval: '间隔', min_prose_chars: '单薄阈值', roundup_min_links: '合集链接数', max_links_per_post: '最多链接数',
+            max_images_per_post: '最多配图数',
+          };
+          function errorText(e) {
+            const parts = String(e.loc || '').split('.').map(p => /^\d+$/.test(p) ? '第' + (Number(p) + 1) + '条' : (FIELD_NAMES[p] || p));
+            return (parts.filter(Boolean).join(' › ') || '配置') + '：' + e.msg;
+          }
+          window.addEventListener('beforeunload', e => { if (dirty.value) { e.preventDefault(); e.returnValue = ''; } });
+
+          // ---- 状态 ----
+          async function loadStatus() {
+            const { data } = await api('GET', '/api/status');
+            Object.assign(st, data);
+          }
+          const warnings = computed(() => serverWarnings.value);
+          const label = (c) => (st.outcome_labels || {})[c] || c;
+          const codeCls = (c) => c === 'sent' ? 'ok' : (['ai_reject', 'duplicate'].includes(c) ? 'warn' : (['no_target', 'send_failed', 'ai_error'].includes(c) ? 'bad' : ''));
+          const n = (...codes) => codes.reduce((a, c) => a + ((st.counters || {})[c] || 0), 0);
+          const GROUPS = {
+            all: null, sent: ['sent'], filtered: ['text_only', 'thin', 'roundup'], duplicate: ['duplicate'],
+            ai: ['ai_reject', 'ai_error'], problem: ['no_target', 'send_failed'],
+          };
+          const flow = computed(() => [
+            { id: 'fetched', filter: '', label: '拉到新线报', n: st.fetched || 0 },
+            { id: 'all', label: '命中规则', n: (st.fetched || 0) - n('no_rule'), cls: '' },
+            { id: 'filtered', label: '内容过滤掉', n: n('text_only', 'thin', 'roundup') },
+            { id: 'duplicate', label: '重复跳过', n: n('duplicate'), cls: 'warn' },
+            { id: 'ai', label: 'AI 拒绝', n: n('ai_reject', 'ai_error'), cls: 'warn' },
+            { id: 'sent', label: '已发送', n: n('sent'), cls: 'ok' },
+            { id: 'problem', label: '发送失败/未捕获群', n: n('no_target', 'send_failed'), cls: n('no_target', 'send_failed') ? 'bad' : '' },
+          ]);
+          const recFilters = [
+            { id: 'all', label: '全部' }, { id: 'sent', label: '已发送' }, { id: 'ai', label: 'AI 拒绝' },
+            { id: 'duplicate', label: '重复' }, { id: 'filtered', label: '内容过滤' }, { id: 'problem', label: '异常' },
+          ];
+          const recFilter = ref('all');
+          const filteredRecent = computed(() => {
+            const g = GROUPS[recFilter.value];
+            return (st.recent || []).filter(r => !g || g.includes(r.code));
+          });
+          const openRecs = reactive({});
+          function toggleRec(r) { const k = r.ref + r.code; openRecs[k] = !openRecs[k]; }
+          // 日志里的原因带了「线报 xxx#123」前缀，列表里已经有标题了，去掉
+          const shortReason = (s) => String(s || '').replace(/^线报 \S+?#\d+\s*/, '').replace(/^「[^」]*」/, '');
+
+          function ago(t) {
+            if (!t) return '—';
+            const d = Math.max(0, (st.now || Date.now() / 1000) - t);
+            if (d < 60) return Math.floor(d) + ' 秒前';
+            if (d < 3600) return Math.floor(d / 60) + ' 分钟前';
+            if (d < 86400) return Math.floor(d / 3600) + ' 小时前';
+            return Math.floor(d / 86400) + ' 天前';
+          }
+          function duration(d) {
+            if (!d || d < 0) return '—';
+            const h = Math.floor(d / 3600), m = Math.floor(d % 3600 / 60);
+            return h ? h + ' 小时 ' + m + ' 分' : m + ' 分钟';
+          }
+          const fmtTime = (t) => t ? new Date(t * 1000).toLocaleString() : '—';
+
+          // ---- 规则 ----
+          const allCategories = computed(() => {
+            const set = new Set(st.categories || []);
+            ['好单线报', '微博线报', '赚客吧', '新赚吧', '小嘀咕', '酷安', '爱Q生活网'].forEach(c => set.add(c));
+            (ui.value ? ui.value.rules : []).forEach(r => { r.match.categories.forEach(c => set.add(c)); r.match.exclude_categories.forEach(c => set.add(c)); });
+            return [...set];
+          });
+          const categoryOptions = () => allCategories.value;
+          function toggle(arr, v) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); }
+          function ruleSummary(r) {
+            const parts = [];
+            const kw = splitList(r._kw);
+            parts.push((r.match.scope === 'title' ? '标题' : '标题或正文') + (kw.length ? '含 ' + kw.slice(0, 3).join('/') + (kw.length > 3 ? ' 等 ' + kw.length + ' 个词' : '') : '不限关键词'));
+            if (r.match.categories.length) parts.push('只要 ' + r.match.categories.join('/'));
+            if (r.match.exclude_categories.length) parts.push('排除 ' + r.match.exclude_categories.join('/'));
+            if (r._price !== '') parts.push('≤' + r._price + ' 元');
+            if (r._text === 'yes') parts.push('纯文字也发');
+            if (r.ai_review.enabled) parts.push('AI 审核');
+            return parts.join(' · ');
+          }
+          function addRule() {
+            ui.value.rules.push({
+              _id: uid(), _open: true, _kw: '', _nkw: '', _price: '', _text: 'inherit',
+              name: '新规则', enabled: true, label: '',
+              match: { scope: 'title', any_keywords: [], none_keywords: [], sources: [], categories: [], exclude_categories: [], max_price: null },
+              allow_text_only: null, ai_review: { enabled: false, profile: '', prompt: '' },
+            });
+          }
+          function removeRule(i) { if (confirm('删除规则「' + ui.value.rules[i].name + '」？保存后生效。')) ui.value.rules.splice(i, 1); }
+          function moveRule(i, d) { const a = ui.value.rules; const [x] = a.splice(i, 1); a.splice(i + d, 0, x); }
+
+          const trial = reactive({ title: '', text: '', category: '', result: null });
+          async function testRule() {
+            if (!trial.title.trim()) { toast('先填标题'); return; }
+            busy.trial = true; trial.result = null;
+            const { data } = await api('POST', '/api/test-rule', { title: trial.title, text: trial.text, category: trial.category, settings: fromUI(ui.value) });
+            busy.trial = false;
+            trial.result = data.ok ? data : { passed: false, label: '无法测试', error: data.error };
+          }
+
+          // ---- AI ----
+          const reviewRules = computed(() => ui.value ? ui.value.rules.filter(r => r.ai_review.enabled).map(r => r.name) : []);
+          function profileUsage(name) {
+            if (!ui.value || !name) return [];
+            const u = [];
+            if (ui.value.ai_review.profile === name) u.push('审核默认');
+            if (ui.value.ai_layout.profile === name) u.push('排版');
+            ui.value.rules.forEach(r => { if (r.ai_review.profile === name) u.push('规则「' + r.name + '」'); });
+            return u;
+          }
+          function addProfile() {
+            let name = 'new', i = 1;
+            while (ui.value._profiles.some(p => p.name === name)) name = 'new' + (++i);
+            ui.value._profiles.push({ _id: uid(), name, _key_from: '', base_url: 'https://', model: '', api_key: '', api_key_set: false, timeout: 25, temperature: 0.3, _test: null, _busy: false });
+          }
+          function removeProfile(i) {
+            const p = ui.value._profiles[i];
+            const used = profileUsage(p.name);
+            if (!confirm('删除接口「' + p.name + '」？' + (used.length ? '\n它正被这些地方使用：' + used.join('、') : ''))) return;
+            ui.value._profiles.splice(i, 1);
+          }
+          async function testProfile(p) {
+            p._busy = true; p._test = null;
+            const prof = { base_url: p.base_url, model: p.model, api_key: p.api_key, timeout: p.timeout, temperature: p.temperature, _key_from: p._key_from };
+            const { data } = await api('POST', '/api/test-ai', { profile: prof, name: p._key_from });
+            p._busy = false; p._test = data;
+          }
+
+          // ---- 连接与账号 ----
+          const randomKey = () => 'xbk-' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+          const pushExample = computed(() => ui.value ? `Invoke-RestMethod -Method Post -Uri http://127.0.0.1:${ui.value.push_port}/push -Headers @{"X-Push-Key"="${ui.value.push_key || '你的密钥'}"} -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes('{"text":"测试消息"}'))` : '');
+          const testLink = ref(''); const conv = ref(null);
+          async function testConvert() {
+            if (!testLink.value.trim()) return;
+            busy.conv = true; conv.value = null;
+            const { data } = await api('POST', '/api/test-convert', { link: testLink.value.trim() });
+            busy.conv = false; conv.value = data;
+          }
+
+          // ---- 操作 ----
+          async function pollNow() {
+            busy.poll = true;
+            await api('POST', '/api/poll-now');
+            toast('已开始拉取，几秒后刷新');
+            setTimeout(async () => { await loadStatus(); busy.poll = false; }, 4000);
+          }
+          const testText = ref('线报小助手在线');
+          async function testPush() {
+            if (!testText.value.trim()) return;
+            busy.push = true;
+            const { data } = await api('POST', '/api/test-push', { text: testText.value });
+            busy.push = false;
+            toast(data.ok ? '已发送到群里' : '发送失败：' + (data.error || ''));
+          }
+
+          // ---- 日志 ----
+          const logs = ref(''); const autoLogs = ref(true); const logFilter = ref(''); const logErrOnly = ref(false); const logBox = ref(null);
+          const ERR_RE = /失败|异常|出错|错误|Error|Traceback|HTTP [45]\d\d/;
+          const logLines = computed(() => logs.value.split('\n').filter(l => l && (!logFilter.value || l.includes(logFilter.value)) && (!logErrOnly.value || ERR_RE.test(l))));
+          const logCls = (l) => ERR_RE.test(l) ? 'e' : (/发送结果: HTTP 20|已上线|审核通过/.test(l) ? 's' : '');
+          async function loadLogs() {
+            const box = logBox.value;
+            const atBottom = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+            const { data } = await api('GET', '/api/logs?n=500');
+            logs.value = data.logs || '';
+            await nextTick();
+            if (atBottom && logBox.value) logBox.value.scrollTop = logBox.value.scrollHeight;
+          }
+          async function clearLogs() { if (!confirm('清空日志文件？')) return; await api('POST', '/api/clear-logs'); logs.value = ''; toast('日志已清空'); }
+
+          onMounted(async () => {
+            document.getElementById('boot').style.display = 'none';
+            await Promise.all([loadSettings(), loadStatus()]);
+            if (tab.value === 'logs') loadLogs();
+            if (tab.value === 'rules' && hashArg && ui.value.rules[Number(hashArg) - 1]) ui.value.rules[Number(hashArg) - 1]._open = true;
+            setInterval(() => { if (!document.hidden) loadStatus(); }, 5000);
+            setInterval(() => { if (!document.hidden && tab.value === 'logs' && autoLogs.value) loadLogs(); }, 5000);
+          });
+
+          return {
+            tabs, tab, st, ui, defaults, dirty, saveErrors, busy, warnings,
+            save, resetUI, errorText, loadStatus, label, codeCls, flow, recFilters, recFilter, filteredRecent, openRecs, toggleRec,
+            shortReason, ago, duration, fmtTime,
+            allCategories, categoryOptions, toggle, ruleSummary, addRule, removeRule, moveRule, splitList, trial, testRule,
+            reviewRules, profileUsage, addProfile, removeProfile, testProfile, mapRows, uid,
+            randomKey, pushExample, testLink, conv, testConvert, pollNow, testText, testPush,
+            logs, autoLogs, logFilter, logErrOnly, logBox, logLines, logCls, loadLogs, clearLogs,
+          };
+        }
+      }).mount('#app');
+    }
   </script>
 </body>
 

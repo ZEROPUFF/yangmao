@@ -28,6 +28,10 @@ DEFAULT_STEPS = [
 class Outcome:
     kind: str          # "sent" / "skipped" / "halted"
     reason: str = ""
+    code: str = ""     # 细分原因，见 context.OUTCOME_LABELS
+    rule: str = ""     # 命中的规则名（没命中为空）
+    detail: str = ""   # 补充说明，例如 AI 审核通过的理由
+    text: str = ""     # 发出去（或本应发出去）的消息正文
 
 
 class Pipeline:
@@ -38,11 +42,13 @@ class Pipeline:
         ctx = PostContext(item=item, settings=settings or svc.config.get())
         for step in self.steps:
             result = await step.run(ctx, svc)
-            if isinstance(result, Skip):
-                if not result.quiet:
+            if isinstance(result, (Skip, Halt)):
+                kind = "skipped" if isinstance(result, Skip) else "halted"
+                if not getattr(result, "quiet", False):
                     log(result.reason)
-                return Outcome("skipped", result.reason)
-            if isinstance(result, Halt):
-                log(result.reason)
-                return Outcome("halted", result.reason)
-        return Outcome("sent")
+                return Outcome(kind, result.reason, result.code, self._rule(ctx), ctx.review_reason, ctx.text)
+        return Outcome("sent", "", "sent", self._rule(ctx), ctx.review_reason, ctx.text)
+
+    @staticmethod
+    def _rule(ctx):
+        return ctx.rule.name if ctx.rule else ""

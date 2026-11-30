@@ -73,5 +73,6 @@ class Dedupe(Step):
         dup = find_duplicate(svc.store, ctx.item.title, cfg)
         if dup:
             title, minutes = dup
-            return Skip(f"{ctx.item.ref}「{ctx.item.title[:30]}」和 {minutes} 分钟前发过的「{title[:30]}」重复，跳过")
+            return Skip(f"{ctx.item.ref}「{ctx.item.title[:30]}」和 {minutes} 分钟前发过的「{title[:30]}」重复，跳过",
+                        code="duplicate")
         return None

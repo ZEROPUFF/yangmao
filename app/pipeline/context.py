@@ -9,15 +9,35 @@ from ..sources.base import Item
 
 @dataclass
 class Skip:
-    """这条不发，进度照常往前走。quiet=True 时不写日志（例如没命中任何规则）。"""
+    """这条不发，进度照常往前走。quiet=True 时不写日志（例如没命中任何规则）。
+    code 是给管理台分类统计用的简短代号，见 OUTCOME_LABELS。"""
     reason: str
     quiet: bool = False
+    code: str = "skipped"
 
 
 @dataclass
 class Halt:
     """这一轮先停下，进度不前进，下一轮从这条重试（例如发送失败）。"""
     reason: str
+    code: str = "halted"
+
+
+# 管理台显示用：处理结果代号 → 中文
+OUTCOME_LABELS = {
+    "sent": "已发送",
+    "no_rule": "未命中规则",
+    "text_only": "纯文字跳过",
+    "thin": "内容太单薄",
+    "duplicate": "重复跳过",
+    "ai_reject": "AI 拒绝",
+    "ai_error": "AI 出错跳过",
+    "roundup": "合集跳过",
+    "no_target": "未捕获群",
+    "send_failed": "发送失败",
+    "skipped": "跳过",
+    "halted": "暂停",
+}
 
 
 @dataclass
