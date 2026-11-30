@@ -15,7 +15,7 @@ export const saveErrors = ref([])
 export const saving = ref(false)
 export const st = reactive({                // /api/status
   ws_online: false, group_openid_set: false, counters: {}, recent: [], categories: [], outcome_labels: {},
-  cursors: {}, now: Date.now() / 1000, started_at: 0, last_poll_at: 0, fetched: 0, seen_id: 0, app_id: '', last_error: '',
+  convert_stats: {}, cursors: {}, now: Date.now() / 1000, started_at: 0, last_poll_at: 0, fetched: 0, seen_id: 0, app_id: '', last_error: '',
 })
 
 let saved = null

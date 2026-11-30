@@ -69,6 +69,7 @@ async def status(request: Request):
         "cursors": {src.id: svc.store.get_cursor(src.id) for src in s.sources.items},
         "fetched": st.fetched,
         "counters": dict(st.counters),
+        "convert_stats": st.convert_stats,
         "categories": [name for name, _ in st.categories.most_common(30)],
         "recent": list(st.recent)[:150],
         "outcome_labels": OUTCOME_LABELS,

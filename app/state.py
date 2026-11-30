@@ -19,6 +19,8 @@ class AppState:
     recent: deque = field(default_factory=lambda: deque(maxlen=300))
     # 见过的来源分类及条数，管理台编辑规则时给提示
     categories: Counter = field(default_factory=Counter)
+    # 已发送线报里电商链接的转链情况：平台 → {"ok": 成功数, "total": 总数}
+    convert_stats: dict = field(default_factory=dict)
 
     def record(self, item, outcome):
         # 暂停类结果（未捕获群、发送失败）下一轮会重试同一条，不重复记
@@ -32,6 +34,12 @@ class AppState:
             self.categories[item.category] += 1
         if outcome.code == "no_rule":
             return
+        links = getattr(outcome, "links", None) or []
+        if outcome.code == "sent":
+            for link in links:
+                st = self.convert_stats.setdefault(link["platform"], {"ok": 0, "total": 0})
+                st["total"] += 1
+                st["ok"] += 1 if link["ok"] else 0
         self.recent.appendleft({
             "at": time.time(),
             "ref": item.ref,
@@ -44,4 +52,5 @@ class AppState:
             "reason": outcome.reason,
             "detail": outcome.detail,
             "text": outcome.text,
+            "links": links,
         })

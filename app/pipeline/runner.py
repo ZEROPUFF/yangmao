@@ -1,7 +1,8 @@
 """流水线执行器。改处理顺序、加减步骤只需要改 DEFAULT_STEPS。"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from ..integrations.convert import platform_of
 from ..log import log
 from .context import Halt, PostContext, Skip
 from .steps import (
@@ -34,6 +35,8 @@ class Outcome:
     rule: str = ""     # 命中的规则名（没命中为空）
     detail: str = ""   # 补充说明，例如 AI 审核通过的理由
     text: str = ""     # 发出去（或本应发出去）的消息正文
+    # 电商链接（京东 / 淘宝 / 拼多多）的转链结果：[{"platform": "jd", "ok": True}, ...]；其他网站的链接不在里面
+    links: list = field(default_factory=list)
 
 
 class Pipeline:
@@ -48,9 +51,19 @@ class Pipeline:
                 kind = "skipped" if isinstance(result, Skip) else "halted"
                 if not getattr(result, "quiet", False):
                     log(result.reason)
-                return Outcome(kind, result.reason, result.code, self._rule(ctx), ctx.review_reason, ctx.text)
-        return Outcome("sent", "", "sent", self._rule(ctx), ctx.review_reason, ctx.text)
+                return Outcome(kind, result.reason, result.code, self._rule(ctx), ctx.review_reason, ctx.text,
+                               self._links(ctx))
+        return Outcome("sent", "", "sent", self._rule(ctx), ctx.review_reason, ctx.text, self._links(ctx))
 
     @staticmethod
     def _rule(ctx):
         return ctx.rule.name if ctx.rule else ""
+
+    @staticmethod
+    def _links(ctx):
+        out = []
+        for url, line in ctx.links.items():
+            platform = platform_of(url)
+            if platform:
+                out.append({"platform": platform, "ok": bool(line.conv.url)})
+        return out

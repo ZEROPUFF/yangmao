@@ -31,6 +31,30 @@ const filtered = computed(() => {
   const g = GROUPS[recFilter.value]
   return (st.recent || []).filter(r => !g || g.includes(r.code))
 })
+// 转链：每条记录的「转链 成功/总数」，和已发送线报的总成功率（只算京东 / 淘宝 / 拼多多链接）
+const PLATFORM = { jd: '京东', taobao: '淘宝', pdd: '拼多多' }
+function convTag(r) {
+  const links = r.links || []
+  if (!links.length) return null
+  const ok = links.filter(l => l.ok).length
+  const type = ok === links.length ? 'success' : ok ? 'warning' : 'danger'
+  const tip = links.map(l => (PLATFORM[l.platform] || l.platform) + (l.ok ? ' 已转' : ' 没转成（保留原链接）')).join('、')
+  return { text: '转链 ' + ok + '/' + links.length, type, tip }
+}
+const convRate = computed(() => {
+  const s = st.convert_stats || {}
+  let ok = 0, total = 0
+  const parts = []
+  for (const [p, v] of Object.entries(s)) {
+    ok += v.ok
+    total += v.total
+    parts.push((PLATFORM[p] || p) + ' ' + v.ok + '/' + v.total)
+  }
+  if (!total) return null
+  const pct = Math.round(ok / total * 100)
+  return { text: pct + '%（' + ok + '/' + total + '）', cls: pct >= 90 ? 'ok' : pct < 60 ? 'bad' : '', tip: '已发送线报里的电商链接：' + parts.join('，') }
+})
+
 const open = reactive({})
 const key = (r) => r.ref + r.code
 
@@ -75,6 +99,8 @@ async function testPush() {
         <span :title="st.group_openid_set ? '消息会发到这个群' : '把机器人拉进群并 @ 它一次'">目标群 <b :class="st.group_openid_set ? 'ok' : 'bad'">{{ st.group_openid_set ? '已捕获' : '未捕获' }}</b></span>
         <span :title="'线报酷进度 ID ' + st.seen_id">上次拉取 <b>{{ ago(st.last_poll_at, st.now) }}</b></span>
         <span :title="'启动于 ' + fmtTime(st.started_at)">已运行 <b>{{ duration(st.now - st.started_at) }}</b></span>
+        <span :title="convRate ? convRate.tip : '还没有发出带京东 / 淘宝 / 拼多多链接的线报'">转链成功率
+          <b :class="convRate && convRate.cls">{{ convRate ? convRate.text : '—' }}</b></span>
       </div>
       <div class="flow compact" title="每条新线报依次经过这些环节，点数字查看对应的记录；「未命中规则」的只计数，不进记录列表">
         <template v-for="(f, i) in flow" :key="f.label">
@@ -99,6 +125,7 @@ async function testPush() {
           <el-tag size="small" :type="codeType(r.code)">{{ label(r.code) }}</el-tag>
           <el-tag size="small" v-if="r.rule">{{ r.rule }}</el-tag>
           <el-tag size="small" type="info" v-if="r.category">{{ r.category }}</el-tag>
+          <el-tag size="small" effect="plain" v-if="convTag(r)" :type="convTag(r).type" :title="convTag(r).tip">{{ convTag(r).text }}</el-tag>
           <span class="ti">{{ r.title }}</span>
           <span class="tm">{{ ago(r.at, st.now) }}</span>
         </div>
