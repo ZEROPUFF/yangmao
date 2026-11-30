@@ -64,7 +64,8 @@ class PostContext:
     ai_body: str | None = None
     ai_tokens: dict[str, tuple[str, str]] = field(default_factory=dict)  # 占位符 → ("url"|"tkl", 原文)
     # Render
-    text: str = ""
+    text: str = ""          # 纯文字版本（经典发送、处理记录用）
+    markdown: str = ""      # Markdown 版本（文字 + 可点链接 + 所有图片在一条消息里）
     images: list[str] = field(default_factory=list)
 
 

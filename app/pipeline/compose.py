@@ -17,14 +17,24 @@ SEGMENT_LIMIT = 160   # 程序排版时每段文字最多多少字
 AI_TEXT_LIMIT = 400   # AI 排版结果去掉占位符后最多多少字
 
 
+# 正文由「行」组成，每行是 (类型, 内容)：
+#   ("text", 文字)  已做过发出前替换；Markdown 里要转义
+#   ("url", 链接)   Markdown 里做成可点的链接
+#   ("code", 口令行) 原样，不转义不替换，保证能复制
+
+
 def link_lines(ll):
     """一个链接的转链结果变成消息行：推广链接（淘宝口令模式不放链接）+ 口令行。"""
-    lines = []
+    rows = []
     if not ll.conv.drop_link:
-        lines.append(ll.conv.url or ll.original)
+        rows.append(("url", ll.conv.url or ll.original))
     if ll.conv.extra:
-        lines.append(ll.conv.extra)
-    return lines
+        rows.append(("code", ll.conv.extra))
+    return rows
+
+
+def rows_to_text(rows):
+    return "\n".join(v for _, v in rows)
 
 
 # ---------------- AI 排版 ----------------
@@ -88,10 +98,10 @@ def check_ai_body(body, tokens, source_text):
 
 
 def render_ai_body(s, body, tokens, links):
-    """AI 排好的正文 → 消息行。文字部分做发出前替换，链接和口令行原样。"""
-    lines = []
+    """AI 排好的正文 → 消息行。文字部分做发出前替换；原帖口令所在的那行整行原样（不替换，免得口令失效）。"""
+    rows = []
     for raw_line in body.split("\n"):
-        buf = ""
+        buf, has_tkl = "", False
         for piece in re.split(f"({TOKEN_RE.pattern})", raw_line):
             if not piece:
                 continue
@@ -99,16 +109,17 @@ def render_ai_body(s, body, tokens, links):
                 kind, value = tokens[piece]
                 if kind == "tkl":
                     buf += value
+                    has_tkl = True
                     continue
                 if buf.strip():
-                    lines.append(obfuscate(s, buf.strip()))
-                buf = ""
-                lines.extend(link_lines(links[value]))
+                    rows.append(("code", buf.strip()) if has_tkl else ("text", obfuscate(s, buf.strip())))
+                buf, has_tkl = "", False
+                rows.extend(link_lines(links[value]))
             else:
                 buf += piece
         if buf.strip():
-            lines.append(obfuscate(s, buf.strip()))
-    return lines
+            rows.append(("code", buf.strip()) if has_tkl else ("text", obfuscate(s, buf.strip())))
+    return rows
 
 
 # ---------------- 程序排版 ----------------
@@ -116,29 +127,64 @@ def render_ai_body(s, body, tokens, links):
 def render_inline(s, raw, title, links):
     """按原文顺序排：文字原样（清理空白、截断过长的段），链接在原位置换成转链结果单独成行。
     店铺首页链接连同「店铺：」去掉；超出条数上限、重复出现的链接去掉。"""
-    rows, buf, used = [], "", set()   # rows: [(是否文字, 内容)]
+    rows, buf, used, has_tkl = [], "", set(), False
 
     def flush():
-        nonlocal buf
+        nonlocal buf, has_tkl
         text = drop_title_echo(buf, title) if not rows else buf
         text = cut(tidy(text), SEGMENT_LIMIT)
         if text:
-            rows.append((True, text))
-        buf = ""
+            rows.append(("code" if has_tkl else "text", text))
+        buf, has_tkl = "", False
 
     for kind, value in segment(raw):
         if kind == "url":
             if value in links and value not in used:
                 used.add(value)
                 flush()
-                rows.extend((False, line) for line in link_lines(links[value]))
+                rows.extend(link_lines(links[value]))
             else:
                 buf = SHOP_LABEL_RE.sub("", buf)
         else:
             buf += value
+            has_tkl = has_tkl or kind == "tkl"
     flush()
     # 最后一段文字结尾的「下单：」后面已经没有链接了，去掉
-    if rows and rows[-1][0]:
+    if rows and rows[-1][0] == "text":
         tail = strip_order_tail(rows[-1][1])
-        rows[-1:] = [(True, tail)] if tail else []
-    return [obfuscate(s, text) if is_text else text for is_text, text in rows]
+        rows[-1:] = [("text", tail)] if tail else []
+    return [("text", obfuscate(s, v)) if k == "text" else (k, v) for k, v in rows]
+
+
+# ---------------- Markdown ----------------
+
+# 原帖文字里常见、但在 Markdown 里有特殊含义的符号（例如「500g*2包*24盒」会被当成斜体）
+_MD_INLINE_RE = re.compile(r"([\\`*_~\[\]<>|])")
+_MD_LINE_START_RE = re.compile(r"^(\s*)([#>+\-]|\d+\.)(?=\s)")
+
+
+def md_escape(text):
+    text = _MD_INLINE_RE.sub(r"\\\1", text)
+    return _MD_LINE_START_RE.sub(lambda m: m.group(1) + "\\" + m.group(2), text)
+
+
+def md_link(url):
+    shown = re.sub(r"^https?://", "", url)
+    if len(shown) > 40:
+        shown = shown[:38] + "…"
+    return f"[🔗 {md_escape(shown)}]({url.replace(')', '%29').replace(' ', '%20')})"
+
+
+def to_markdown(title_line, rows, images):
+    """标题加粗 + 正文 + 图片（同一行并排）。images: [(url, 宽, 高)]，宽高是显示尺寸。"""
+    lines = [f"**{md_escape(title_line)}**"]
+    for kind, value in rows:
+        if kind == "url":
+            lines.append(md_link(value))
+        elif kind == "code":
+            lines.append(value)
+        else:
+            lines.append(md_escape(value))
+    if images:
+        lines.append(" ".join(f"![图 #{w}px #{h}px]({u.replace(')', '%29').replace(' ', '%20')})" for u, w, h in images))
+    return "\n".join(lines)

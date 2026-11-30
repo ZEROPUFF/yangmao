@@ -218,6 +218,10 @@ class Settings(_Model):
     tb_link_mode: str = "tpwd"
     max_images_per_post: int = 3
     post_images: bool = True   # 配原帖里的图（原帖有图就用原帖的，没有再用转链拿到的商品图）
+    # 发送格式：markdown = 文字、可点链接和所有图片合成一条消息；classic = 第一张图配文字，其余图各发一条
+    send_format: Literal["markdown", "classic"] = "markdown"
+    md_image_width: int = 150        # Markdown 里每张图的显示宽度（px），高度按原图比例
+    md_image_max_height: int = 200   # 显示高度上限（px），长图会按这个再缩小
     skip_no_action: bool = True
     # AI：接口配置（可以有多套），以及审核、排版各自用哪套
     ai_profiles: dict[str, AIProfile] = Field(default_factory=lambda: {"layout": AIProfile(**DEFAULT_LAYOUT_PROFILE)})

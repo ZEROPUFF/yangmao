@@ -1,12 +1,16 @@
-from ..compose import render_ai_body, render_inline
+import asyncio
+
+from ...integrations.images import fit, image_size
+from ..compose import render_ai_body, render_inline, rows_to_text, to_markdown
 from ..context import Step
 from ..replace import obfuscate
 
 
 class Render(Step):
-    """组装最终消息：标题行 + 正文。
+    """组装最终消息：标题行 + 正文 + 配图。
     正文：AI 排版合格就用 AI 的，否则按原文顺序排（链接在原位置换成转链结果）。
     配图：原帖有图用原帖的图，没有就按链接顺序用转链拿到的商品图。
+    同时生成两种格式：ctx.text（纯文字，经典发送和记录用）和 ctx.markdown（Markdown 发送用）。
     标题和正文文字按 text_replace.obfuscate_map 替换，链接行和口令行不动。"""
 
     name = "render"
@@ -14,15 +18,21 @@ class Render(Step):
     async def run(self, ctx, svc):
         s, item = ctx.settings, ctx.item
         label = "合集" if ctx.is_roundup else ctx.rule.display_label
+        title_line = obfuscate(s, f"【{label}】{item.title}")
         if ctx.ai_body:
-            body = render_ai_body(s, ctx.ai_body, ctx.ai_tokens, ctx.links)
+            rows = render_ai_body(s, ctx.ai_body, ctx.ai_tokens, ctx.links)
         else:
-            body = render_inline(s, item.text, item.title, ctx.links)
-        ctx.text = "\n".join([obfuscate(s, f"【{label}】{item.title}"), *body])
+            rows = render_inline(s, item.text, item.title, ctx.links)
+        ctx.text = "\n".join([title_line, rows_to_text(rows)]).rstrip()
 
         if item.images:
             images = list(dict.fromkeys(item.images))
         else:
             images = list(dict.fromkeys(l.conv.image for l in ctx.links.values() if l.conv.image))
         ctx.images = images[: max(1, s.max_images_per_post or 3)] if s.enable_image else []
+
+        if s.send_format == "markdown":
+            sizes = await asyncio.gather(*(image_size(svc.http, u) for u in ctx.images)) if ctx.images else []
+            shown = [(u, *fit(sz, s.md_image_width, s.md_image_max_height)) for u, sz in zip(ctx.images, sizes)]
+            ctx.markdown = to_markdown(title_line, rows, shown)
         return None

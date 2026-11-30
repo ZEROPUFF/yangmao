@@ -1442,11 +1442,37 @@
                 </div>
                 <div class="opt">
                   <div>
+                    <div class="o-t">发送格式</div>
+                    <div class="o-d" v-if="ui.send_format === 'markdown'">文字、可点的链接和所有图片合成一条消息。发送失败会自动改用经典格式再发</div>
+                    <div class="o-d" v-else>第一张图和文字合成一条消息，其余每张图各发一条</div>
+                  </div>
+                  <div class="o-c">
+                    <div class="seg">
+                      <button :class="{on: ui.send_format==='markdown'}" @click="ui.send_format='markdown'">Markdown
+                        一条</button>
+                      <button :class="{on: ui.send_format==='classic'}" @click="ui.send_format='classic'">经典</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="opt">
+                  <div>
                     <div class="o-t">配图</div>
-                    <div class="o-d">第一张图和文字合成一条消息发出，其余每张图单独发一条</div>
+                    <div class="o-d">关掉就只发文字</div>
                   </div>
                   <div class="o-c"><label class="sw"><input type="checkbox" v-model="ui.enable_image"><span
                         class="tr"></span></label></div>
+                </div>
+                <div class="opt" v-if="ui.enable_image && ui.send_format === 'markdown'">
+                  <div>
+                    <div class="o-t">图片显示大小</div>
+                    <div class="o-d">每张图的宽度，高度按原图比例；长图按最大高度再缩小。几张图排在同一行</div>
+                  </div>
+                  <div class="o-c">
+                    <span class="hint">宽</span><input type="number" min="40" max="600"
+                      v-model.number="ui.md_image_width" style="width:70px">
+                    <span class="hint">最高</span><input type="number" min="40" max="800"
+                      v-model.number="ui.md_image_max_height" style="width:70px"><span class="hint">px</span>
+                  </div>
                 </div>
                 <div class="opt" v-if="ui.enable_image">
                   <div>
@@ -1459,7 +1485,7 @@
                 <div class="opt" v-if="ui.enable_image">
                   <div>
                     <div class="o-t">每条最多配图数</div>
-                    <div class="o-d">原帖图多时只取前几张。图越多，群里一条线报占的消息越多</div>
+                    <div class="o-d">原帖图多时只取前几张。经典格式下图越多，一条线报占的消息越多</div>
                   </div>
                   <div class="o-c"><input type="number" min="1" v-model.number="ui.max_images_per_post"><span
                       class="hint">张</span></div>

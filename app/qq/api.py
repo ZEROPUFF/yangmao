@@ -89,6 +89,13 @@ class QQClient:
             {"content": label, "msg_type": 7, "media": {"file_info": file_info}},
         )
 
+    async def send_markdown(self, group_openid, content):
+        """发一条自定义 Markdown 消息（群聊自 2026-04-23 起所有机器人都能用，不用申请模版）。
+        图片写成 ![描述 #宽px #高px](公网地址)，平台自己去下载。"""
+        return await self._call(
+            "POST", f"/v2/groups/{group_openid}/messages", {"msg_type": 2, "markdown": {"content": content}}
+        )
+
     async def send_post(self, group_openid, text, images):
         """图文发送：第一张图和正文合在同一条消息里，其余图依次补发；
         合并失败自动退回老办法（文字一条、图片逐张）。"""
