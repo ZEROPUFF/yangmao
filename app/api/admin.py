@@ -186,6 +186,22 @@ async def clear():
     return {"ok": True}
 
 
+# ---------------- 数据库（只读） ----------------
+
+@router.get("/api/db/summary")
+async def db_summary(request: Request):
+    store = get_svc(request).store
+    return {**store.db_summary(), "cursors_list": store.list_cursors()}
+
+
+@router.get("/api/db/sent")
+async def db_sent(request: Request, q: str = "", rule: str = "", page: int = 1, size: int = 50):
+    size = max(10, min(size, 200))
+    page = max(1, page)
+    rows, total, rules = get_svc(request).store.query_sent(q.strip()[:100], rule[:100], (page - 1) * size, size)
+    return {"rows": rows, "total": total, "rules": rules, "page": page, "size": size}
+
+
 # ---------------- 操作与测试 ----------------
 
 @router.post("/api/poll-now")

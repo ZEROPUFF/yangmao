@@ -10,6 +10,7 @@ import Ai from './pages/Ai.vue'
 import Process from './pages/Process.vue'
 import Connect from './pages/Connect.vue'
 import Logs from './pages/Logs.vue'
+import Data from './pages/Data.vue'
 
 const tabs = [
   { id: 'home', name: '概览', comp: Home },
@@ -18,6 +19,7 @@ const tabs = [
   { id: 'process', name: '消息处理', comp: Process },
   { id: 'connect', name: '连接与账号', comp: Connect },
   { id: 'logs', name: '日志', comp: Logs },
+  { id: 'data', name: '数据', comp: Data },
 ]
 
 // 地址栏 #页面，#rules/2 表示打开规则页并选中第 2 条

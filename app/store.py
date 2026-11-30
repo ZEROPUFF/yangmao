@@ -65,6 +65,45 @@ class Store:
                 (since,),
             ).fetchall()
 
+    # ---- 管理台「数据」页用，只读 ----
+
+    def query_sent(self, q="", rule="", offset=0, limit=50):
+        """发送记录分页查询，新的在前。q 按标题模糊匹配，rule 按规则名精确匹配。返回 (行列表, 总数, 规则名列表)。"""
+        where, args = [], []
+        if q:
+            where.append("title LIKE ? ESCAPE '\\'")
+            args.append("%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
+        if rule:
+            where.append("rule = ?")
+            args.append(rule)
+        cond = (" WHERE " + " AND ".join(where)) if where else ""
+        with self._lock:
+            total = self._db.execute("SELECT COUNT(*) FROM sent" + cond, args).fetchone()[0]
+            rows = self._db.execute(
+                "SELECT id, source, source_id, rule, title, fingerprint, sent_at FROM sent" + cond +
+                " ORDER BY sent_at DESC LIMIT ? OFFSET ?", [*args, limit, offset],
+            ).fetchall()
+            rules = [r[0] for r in self._db.execute("SELECT DISTINCT rule FROM sent ORDER BY rule")]
+        keys = ("id", "source", "source_id", "rule", "title", "fingerprint", "sent_at")
+        return [dict(zip(keys, r)) for r in rows], total, rules
+
+    def list_cursors(self):
+        with self._lock:
+            rows = self._db.execute("SELECT source, cursor, updated_at FROM cursors ORDER BY source").fetchall()
+        return [{"source": s, "cursor": c, "updated_at": t} for s, c, t in rows]
+
+    def db_summary(self):
+        """文件大小、各表行数、发送记录最早 / 最晚时间。"""
+        with self._lock:
+            sent_n, first, last = self._db.execute("SELECT COUNT(*), MIN(sent_at), MAX(sent_at) FROM sent").fetchone()
+            cur_n = self._db.execute("SELECT COUNT(*) FROM cursors").fetchone()[0]
+        try:
+            size = os.path.getsize(DB_PATH)
+        except OSError:
+            size = 0
+        return {"path": DB_PATH, "size": size, "sent": sent_n, "cursors": cur_n, "first_sent": first, "last_sent": last,
+                "keep_days": self.KEEP_SENT_SECONDS // 86400}
+
     def close(self):
         with self._lock:
             self._db.close()

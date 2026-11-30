@@ -799,6 +799,26 @@ textarea.mono {
   min-width: 0
 }
 
+/* ---------------- 数据 ---------------- */
+.card.fill>.card-scroll:has(.table-box) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden
+}
+
+.table-box {
+  flex: 1;
+  min-height: 200px
+}
+
+.table-foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line2)
+}
+
 /* ---------------- 日志 ---------------- */
 .logbox {
   flex: 1;
