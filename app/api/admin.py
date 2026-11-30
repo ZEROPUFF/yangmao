@@ -29,7 +29,7 @@ from .util import get_svc, read_body
 
 router = APIRouter()
 
-TOP_SECRETS = ("app_secret", "ztk_appkey")
+TOP_SECRETS = ("app_secret", "ztk_appkey", "pdd_app_secret")
 _background = set()  # 持有后台任务的引用，防止被垃圾回收
 
 
@@ -131,7 +131,11 @@ def config_warnings(s: Settings) -> list[str]:
             out.append(f"AI 接口「{name}」的地址、模型或 Key 没填完整")
     if not s.push_key:
         out.append("没有设置 /push 推送密钥，外部推送会被全部拒绝")
+    pdd = [s.pdd_app_key, s.pdd_app_secret, s.pdd_pid]
+    if any(pdd) and not all(pdd):
+        out.append("拼多多的 App Key、App Secret、PID 要三项都填，拼多多链接才会转链")
     return out
+
 
 
 def validation_errors(e: ValidationError):

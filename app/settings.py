@@ -296,6 +296,10 @@ class Settings(_Model):
     ztk_sid_tb: str = ""
     tb_pid: str = ""
     jd_union_id: str = ""
+    # 拼多多：自己在拼多多开放平台建的应用 + 多多进宝推广位，三项都填了才转链（步骤见 pdd-zhuanlian-tutorial.md）
+    pdd_app_key: str = ""
+    pdd_app_secret: str = ""
+    pdd_pid: str = ""
 
 
 class ConfigError(Exception):

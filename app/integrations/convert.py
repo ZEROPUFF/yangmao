@@ -1,4 +1,4 @@
-"""单个链接转链的统一入口：按链接所属平台分派到 jd / taobao。
+"""单个链接转链的统一入口：按链接所属平台分派到 jd / taobao / pdd。
 任何一步失败都返回空的 Conversion，调用方保留原链接。"""
 
 import re
@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from ..log import log
 from .jd import convert_jd
+from .pdd import PDD_HOST_RE, convert_pdd, pdd_ready
 from .taobao import convert_tb, tb_image
 
 JD_HOST_RE = re.compile(r"(u\.jd\.com|item\.jd\.com|3\.cn|jd\.com)", re.I)
@@ -46,6 +47,9 @@ async def convert_one(http, s, link):
             if conv.image is None:
                 conv.image = await tb_image(http, link)
             conv.is_item = bool(tpwd)
+        elif PDD_HOST_RE.search(link) and pdd_ready(s):
+            # 拼多多没有口令，只换短链
+            conv.url, conv.image = await convert_pdd(http, s, link)
     except Exception as e:
         log(f"转链失败（保留原链接）{link}: {e}")
         return Conversion()
