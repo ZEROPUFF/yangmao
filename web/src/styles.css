@@ -833,12 +833,15 @@ textarea.mono {
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  align-items: start
+  gap: 12px
 }
 
+/* 每列自己滚，窗口矮的时候下面的内容不会被挤出屏幕 */
 .col {
-  min-width: 0
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px
 }
 
 .grid.three {
@@ -1060,6 +1063,10 @@ textarea.mono {
   .stats,
   .cols {
     grid-template-columns: repeat(2, minmax(0, 1fr))
+  }
+
+  .col {
+    overflow: visible
   }
 
   .grid.prof-grid {

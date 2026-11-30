@@ -119,6 +119,19 @@ const convText = computed(() => {
               <el-input type="password" show-password v-model="ui.convert.zhetaoke.appkey"
                 :placeholder="ui.convert.zhetaoke.appkey_set ? '已设置（留空不修改）' : '未设置'" autocomplete="new-password" />
             </el-form-item>
+          </el-form>
+
+          <div class="lbl">测试转链（用已保存的账号）</div>
+          <div class="row" style="flex-wrap:nowrap;margin:6px 0 12px">
+            <el-input v-model="testLink" placeholder="京东 / 淘宝 / 拼多多链接" @keyup.enter="testConvert" />
+            <el-button @click="testConvert" :loading="converting">转链</el-button>
+          </div>
+          <el-alert v-if="conv" :type="conv.error ? 'error' : 'info'" :closable="false" :title="convText" style="margin-bottom:12px">
+            <div v-if="conv.extra">{{ conv.extra }}</div>
+            <img v-if="conv.image" :src="conv.image" style="max-width:160px;border-radius:8px;margin-top:8px">
+          </el-alert>
+
+          <el-form label-position="top" :disabled="!ui.convert.enabled">
 
             <div class="plat">
               <div class="plat-h">
@@ -161,17 +174,6 @@ const convText = computed(() => {
               <div class="hint">PID 要先在多多进宝备案，而且只在一台机器上用；换机器跑要重新备案。拼多多没有口令，消息里只有短链。</div>
             </div>
           </el-form>
-
-          <div class="sep"></div>
-          <div class="lbl">测试转链（用已保存的账号）</div>
-          <div class="row" style="flex-wrap:nowrap;margin-top:6px">
-            <el-input v-model="testLink" placeholder="京东 / 淘宝 / 拼多多链接" @keyup.enter="testConvert" />
-            <el-button @click="testConvert" :loading="converting">转链</el-button>
-          </div>
-          <el-alert v-if="conv" :type="conv.error ? 'error' : 'info'" :closable="false" :title="convText" style="margin-top:10px">
-            <div v-if="conv.extra">{{ conv.extra }}</div>
-            <img v-if="conv.image" :src="conv.image" style="max-width:160px;border-radius:8px;margin-top:8px">
-          </el-alert>
         </Card>
       </div>
     </div>
