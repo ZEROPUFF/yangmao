@@ -29,9 +29,9 @@ async def convert_jd(http, s, link):
             http,
             "/api/open_jing_union_open_promotion_byunionid_get.ashx",
             {
-                "appkey": s.ztk_appkey,
+                "appkey": s.convert.zhetaoke.appkey,
                 "materialId": cand,
-                "unionId": s.jd_union_id,
+                "unionId": s.convert.jd.union_id,
                 "chainType": 2,
                 "signurl": 5,
             },

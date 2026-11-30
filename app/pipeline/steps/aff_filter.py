@@ -1,4 +1,4 @@
-"""别人的邀请 / aff：原帖带着别人的个人邀请码、推广链接时整条不发（设置见 config.json 的 aff_filter）。
+"""别人的邀请 / aff：原帖带着别人的个人邀请码、推广链接时整条不发（设置见 config.json 的 filter.aff）。
 
 判断依据是「链接」，不是「邀请」这个词：介绍「邀请好友各得一杯」这类活动玩法、但没贴任何人邀请链接的帖子照常发。
   1. 链接参数里有 inviteCode、inviter、aff、referral_code 这类参数且有值；
@@ -48,7 +48,7 @@ class AffFilter(Step):
     name = "aff_filter"
 
     async def run(self, ctx, svc):
-        cfg = ctx.settings.aff_filter
+        cfg = ctx.settings.filter.aff
         if not cfg.enabled:
             return None
         item = ctx.item

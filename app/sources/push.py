@@ -22,17 +22,18 @@ async def push(request: Request):
     svc = get_svc(request)
     s = svc.config.get()
     given = request.headers.get("X-Push-Key", "")
-    if not s.push_key or not hmac.compare_digest(given.encode(), s.push_key.encode()):
+    key = s.server.push_key
+    if not key or not hmac.compare_digest(given.encode(), key.encode()):
         return JSONResponse({"ok": False, "error": "bad push key"}, status_code=403)
     body = await read_body(request)
     text = str(body.get("text") or body.get("msg") or body.get("content") or "").strip()
     if not text:
         return JSONResponse({"ok": False, "error": "empty text"}, status_code=400)
-    if not s.group_openid:
+    if not s.qq.group_openid:
         return JSONResponse(
             {"ok": False, "error": "group_openid 未捕获：先把机器人拉进群并在群里 @ 它一次"}, status_code=409
         )
-    status, data = await svc.qq.send_text(s.group_openid, obfuscate(s, text))
+    status, data = await svc.qq.send_text(s.qq.group_openid, obfuscate(s, text))
     log(f"/push 发送结果: HTTP {status} {data}")
     if status in (200, 201):
         return {"ok": True, "result": data}

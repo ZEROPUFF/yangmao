@@ -67,7 +67,7 @@ class Dedupe(Step):
     name = "dedupe"
 
     async def run(self, ctx, svc):
-        cfg = ctx.settings.dedupe
+        cfg = ctx.settings.filter.dedupe
         if not cfg.enabled:
             return None
         dup = find_duplicate(svc.store, ctx.item.title, cfg)

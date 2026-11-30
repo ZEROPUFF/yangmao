@@ -12,7 +12,7 @@ SOURCE_TYPES = {
 def build_poll_sources(settings):
     sources = []
     seen_ids = set()
-    for cfg in settings.sources:
+    for cfg in settings.sources.items:
         cls = SOURCE_TYPES.get(cfg.type)
         if cls is None:
             log(f"来源「{cfg.name or cfg.id}」的类型 {cfg.type} 未注册，已忽略")

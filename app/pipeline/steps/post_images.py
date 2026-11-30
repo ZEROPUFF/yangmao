@@ -12,7 +12,7 @@ class PostImages(Step):
 
     async def run(self, ctx, svc):
         s, item = ctx.settings, ctx.item
-        if not (s.enable_image and s.post_images):
+        if not (s.send.images and s.send.post_images):
             return None
         src = (getattr(svc, "sources", None) or {}).get(item.source)
         if src is None:

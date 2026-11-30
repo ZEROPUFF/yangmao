@@ -9,7 +9,7 @@ class SendToGroup(Step):
     name = "send"
 
     async def run(self, ctx, svc):
-        gid, ref = ctx.settings.group_openid, ctx.item.ref
+        gid, ref = ctx.settings.qq.group_openid, ctx.item.ref
         status, resp = None, None
         if ctx.markdown:
             status, resp = await svc.qq.send_markdown(gid, ctx.markdown)

@@ -39,7 +39,7 @@ def parse_verdict(out):
 
 async def review(http, settings, rule, item):
     """返回 (是否通过, 理由)。AI 调用或解析失败抛 AIError。"""
-    cfg = settings.ai_review
+    cfg = settings.ai.review
     profile = get_profile(settings, rule.ai_review.profile or cfg.profile)
     prompt = (rule.ai_review.prompt or cfg.prompt).strip() + FORMAT_INSTRUCTION
     body = re.sub(r"\s+", " ", URL_RE.sub("[链接]", item.text or "")).strip()[: cfg.max_chars]
@@ -56,10 +56,10 @@ class AIReview(Step):
 
     async def run(self, ctx, svc):
         s, rule, item = ctx.settings, ctx.rule, ctx.item
-        if not (s.ai_review.enabled and rule.ai_review.enabled):
+        if not (s.ai.review.enabled and rule.ai_review.enabled):
             return None
         verdict, error = None, ""
-        for _ in range(1 + max(0, s.ai_review.retries)):
+        for _ in range(1 + max(0, s.ai.review.retries)):
             try:
                 verdict = await review(svc.http, s, rule, item)
                 break
@@ -69,7 +69,7 @@ class AIReview(Step):
             except Exception as e:  # noqa: BLE001 —— 超时、断网等；任何异常都不能让一条线报卡住整轮
                 error = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
         if verdict is None:
-            if s.ai_review.on_error == "skip":
+            if s.ai.review.on_error == "skip":
                 return Skip(f"{item.ref} AI 审核出错，按设置不发: {error}", code="ai_error")
             ctx.review_reason = f"AI 审核出错已放行：{error[:60]}"
             log(f"{item.ref} AI 审核出错，按设置放行: {error}")

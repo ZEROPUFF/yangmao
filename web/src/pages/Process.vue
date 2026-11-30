@@ -21,26 +21,26 @@ const tab = ref('filter')
       <el-tabs v-model="tab" class="fill-tabs">
         <el-tab-pane label="内容过滤" name="filter">
           <Opt title="跳过纯文字帖（全局默认）" desc="没有链接、口令、小程序的帖子不发。规则里可以单独设置">
-            <Switch v-model="ui.skip_no_action" />
+            <Switch v-model="ui.filter.skip_no_action" />
           </Opt>
           <Opt title="内容太单薄的不发" desc="没有链接、而且有效文字少于这个字数（例如只写了「如图」）" unit="字">
-            <Num v-model="ui.min_prose_chars" :min="0" />
+            <Num v-model="ui.filter.min_prose_chars" :min="0" />
           </Opt>
           <Opt title="发送合集帖" desc="一帖里链接很多、又没有一个是具体商品（活动会场拼盘），标为【合集】">
-            <Switch v-model="ui.enable_roundup" />
+            <Switch v-model="ui.filter.roundup" />
           </Opt>
           <Opt title="合集判定：链接数至少" desc="达到这个数且没有具体商品，算合集帖" unit="个">
-            <Num v-model="ui.roundup_min_links" :min="2" />
+            <Num v-model="ui.filter.roundup_min_links" :min="2" />
           </Opt>
         </el-tab-pane>
 
         <el-tab-pane name="aff">
-          <template #label>别人的邀请链接<span class="dot" :class="{ ok: ui.aff_filter.enabled }" style="margin:0 0 0 6px"></span></template>
+          <template #label>别人的邀请链接<span class="dot" :class="{ ok: ui.filter.aff.enabled }" style="margin:0 0 0 6px"></span></template>
           <div class="pane-h">
             <span class="hint" style="margin:0">原帖带着别人的邀请码、推广链接时整条不发。只介绍「邀请好友各得一杯」玩法、没贴别人链接的不在这里拦；京东淘宝链接会换成自己的，不检查</span>
-            <Switch v-model="ui.aff_filter.enabled" :label="true" />
+            <Switch v-model="ui.filter.aff.enabled" :label="true" />
           </div>
-          <el-form label-position="top" :disabled="!ui.aff_filter.enabled">
+          <el-form label-position="top" :disabled="!ui.filter.aff.enabled">
             <el-form-item>
               <template #label>
                 <span class="lbl-row">链接参数名（{{ splitList(ui._affParams).length }} 个，出现任意一个且有值就拦，不区分大小写，用逗号分隔）
@@ -69,68 +69,62 @@ const tab = ref('filter')
         </el-tab-pane>
 
         <el-tab-pane name="dedupe">
-          <template #label>去重<span class="dot" :class="{ ok: ui.dedupe.enabled }" style="margin:0 0 0 6px"></span></template>
+          <template #label>去重<span class="dot" :class="{ ok: ui.filter.dedupe.enabled }" style="margin:0 0 0 6px"></span></template>
           <div class="pane-h">
             <span class="hint" style="margin:0">同一个活动常被好几个人重复发，标题相似的只发第一条</span>
-            <Switch v-model="ui.dedupe.enabled" :label="true" />
+            <Switch v-model="ui.filter.dedupe.enabled" :label="true" />
           </div>
-          <div :class="{ dim: !ui.dedupe.enabled }">
+          <div :class="{ dim: !ui.filter.dedupe.enabled }">
             <Opt title="和多久以内发过的比" desc="超过这个时间再出现，算新的一条" unit="小时">
-              <Num v-model="ui.dedupe.window_hours" :min="1" />
+              <Num v-model="ui.filter.dedupe.window_hours" :min="1" />
             </Opt>
-            <Opt :title="'相似度：' + Math.round(ui.dedupe.similarity * 100) + '%'" desc="两个标题对上的字数占较短那个的比例达到这个值算重复。误判多就调高，漏判多就调低">
-              <el-slider v-model="ui.dedupe.similarity" :min="0.6" :max="1" :step="0.01" :format-tooltip="v => Math.round(v * 100) + '%'" style="width:200px" />
+            <Opt :title="'相似度：' + Math.round(ui.filter.dedupe.similarity * 100) + '%'" desc="两个标题对上的字数占较短那个的比例达到这个值算重复。误判多就调高，漏判多就调低">
+              <el-slider v-model="ui.filter.dedupe.similarity" :min="0.6" :max="1" :step="0.01" :format-tooltip="v => Math.round(v * 100) + '%'" style="width:200px" />
             </Opt>
             <Opt title="短标题保护" desc="较短的标题不到这么多字时，只有完全一样才算重复" unit="字">
-              <Num v-model="ui.dedupe.min_chars" :min="1" />
+              <Num v-model="ui.filter.dedupe.min_chars" :min="1" />
             </Opt>
           </div>
         </el-tab-pane>
 
         <el-tab-pane label="转链和配图" name="convert">
-          <Opt title="转链" desc="把京东、淘宝链接换成自己的推广链接，失败时保留原链接。账号在「连接与账号」页">
-            <Switch v-model="ui.enable_convert" />
-          </Opt>
-          <Opt title="淘宝发送形式" desc="淘宝链接在 QQ 里打不开，一般只发口令">
-            <el-select v-model="ui.tb_link_mode" style="width:160px">
-              <el-option value="tpwd" label="只发淘口令" />
-              <el-option value="link" label="链接 + 淘口令" />
-            </el-select>
+          <Opt title="转链（总开关）" desc="把京东、淘宝、拼多多链接换成自己的推广链接，失败时保留原链接。每个平台的开关和账号在「连接与账号」页">
+            <Switch v-model="ui.convert.enabled" />
           </Opt>
           <Opt title="每条最多保留链接数" desc="按原文顺序取前几个转链发送，店铺首页链接不算。一帖写了好几个商品时要调大" unit="个">
-            <Num v-model="ui.max_links_per_post" :min="1" />
+            <Num v-model="ui.convert.max_links" :min="1" />
           </Opt>
           <Opt title="发送格式">
             <template #desc>
-              <template v-if="ui.send_format === 'markdown'">文字、可点的链接和所有图片合成一条消息。发送失败会自动改用经典格式再发</template>
+              <template v-if="ui.send.format === 'markdown'">文字、可点的链接和所有图片合成一条消息。发送失败会自动改用经典格式再发</template>
               <template v-else>第一张图和文字合成一条消息，其余每张图各发一条</template>
             </template>
-            <Seg v-model="ui.send_format" :options="[['markdown', 'Markdown 一条'], ['classic', '经典']]" />
+            <Seg v-model="ui.send.format" :options="[['markdown', 'Markdown 一条'], ['classic', '经典']]" />
           </Opt>
           <Opt title="配图" desc="关掉就只发文字">
-            <Switch v-model="ui.enable_image" />
+            <Switch v-model="ui.send.images" />
           </Opt>
-          <template v-if="ui.enable_image">
-            <Opt v-if="ui.send_format === 'markdown'" title="图片显示大小" desc="每张图的宽度，高度按原图比例；长图按最大高度再缩小。电脑上并排，手机上可能竖排" unit="px">
-              <span class="hint">宽</span><Num v-model="ui.md_image_width" :min="40" :max="600" width="110px" />
-              <span class="hint">最高</span><Num v-model="ui.md_image_max_height" :min="40" :max="800" width="110px" />
+          <template v-if="ui.send.images">
+            <Opt v-if="ui.send.format === 'markdown'" title="图片显示大小" desc="每张图的宽度，高度按原图比例；长图按最大高度再缩小。电脑上并排，手机上可能竖排" unit="px">
+              <span class="hint">宽</span><Num v-model="ui.send.md_image_width" :min="40" :max="600" width="110px" />
+              <span class="hint">最高</span><Num v-model="ui.send.md_image_max_height" :min="40" :max="800" width="110px" />
             </Opt>
             <Opt title="用原帖里的图" desc="原帖有图就用原帖的图（截图、二维码、多张商品图），没有再用转链拿到的商品主图。每条要多请求一次原帖页面">
-              <Switch v-model="ui.post_images" />
+              <Switch v-model="ui.send.post_images" />
             </Opt>
             <Opt title="每条最多配图数" desc="原帖图多时只取前几张。经典格式下图越多，一条线报占的消息越多" unit="张">
-              <Num v-model="ui.max_images_per_post" :min="1" />
+              <Num v-model="ui.send.max_images" :min="1" />
             </Opt>
           </template>
         </el-tab-pane>
 
         <el-tab-pane name="noise">
-          <template #label>正文清理<span class="dot" :class="{ ok: ui.noise_filter.enabled }" style="margin:0 0 0 6px"></span></template>
+          <template #label>正文清理<span class="dot" :class="{ ok: ui.filter.noise.enabled }" style="margin:0 0 0 6px"></span></template>
           <div class="pane-h">
             <span class="hint" style="margin:0">删掉原帖正文里的版规、自动提示这类套话，规则匹配、AI 审核和发出的消息都看不到它们</span>
-            <Switch v-model="ui.noise_filter.enabled" :label="true" />
+            <Switch v-model="ui.filter.noise.enabled" :label="true" />
           </div>
-          <el-form label-position="top" :disabled="!ui.noise_filter.enabled">
+          <el-form label-position="top" :disabled="!ui.filter.noise.enabled">
             <el-form-item>
               <template #label>
                 <span class="lbl-row">要删掉的内容（每行一条，正则表达式）

@@ -29,10 +29,11 @@ class Render(Step):
             images = list(dict.fromkeys(item.images))
         else:
             images = list(dict.fromkeys(l.conv.image for l in ctx.links.values() if l.conv.image))
-        ctx.images = images[: max(1, s.max_images_per_post or 3)] if s.enable_image else []
+        snd = s.send
+        ctx.images = images[: max(1, snd.max_images or 3)] if snd.images else []
 
-        if s.send_format == "markdown":
+        if snd.format == "markdown":
             sizes = await asyncio.gather(*(image_size(svc.http, u) for u in ctx.images)) if ctx.images else []
-            shown = [(u, *fit(sz, s.md_image_width, s.md_image_max_height)) for u, sz in zip(ctx.images, sizes)]
+            shown = [(u, *fit(sz, snd.md_image_width, snd.md_image_max_height)) for u, sz in zip(ctx.images, sizes)]
             ctx.markdown = to_markdown(title_line, rows, shown)
         return None

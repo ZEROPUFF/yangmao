@@ -12,18 +12,21 @@ PDD_HOST_RE = re.compile(r"(pinduoduo\.com|yangkeduo\.com)", re.I)
 
 
 def pdd_ready(s):
-    return bool(s.ztk_appkey and s.pdd_app_key and s.pdd_app_secret and s.pdd_pid)
+    """折淘客 AppKey 和拼多多三项（App Key、App Secret、PID）都填了。"""
+    p = s.convert.pdd
+    return bool(s.convert.zhetaoke.appkey and p.app_key and p.app_secret and p.pid)
 
 
 def _params(s, **extra):
-    return {"appkey": s.ztk_appkey, "pdd_app_key": s.pdd_app_key, "pdd_app_secret": s.pdd_app_secret,
-            "pid": s.pdd_pid, **extra}
+    p = s.convert.pdd
+    return {"appkey": s.convert.zhetaoke.appkey, "pdd_app_key": p.app_key, "pdd_app_secret": p.app_secret,
+            "pid": p.pid, **extra}
 
 
 def _brief(data, s):
     """日志里显示接口返回，去掉密钥。"""
     text = str(data)[:200]
-    for secret in (s.ztk_appkey, s.pdd_app_secret):
+    for secret in (s.convert.zhetaoke.appkey, s.convert.pdd.app_secret):
         if secret:
             text = text.replace(secret, "***")
     return text

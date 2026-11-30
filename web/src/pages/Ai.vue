@@ -40,57 +40,57 @@ async function remove(i) {
     <div class="card fill">
       <el-tabs v-model="tab" class="fill-tabs">
         <el-tab-pane name="review">
-          <template #label>AI 审核<span class="dot" :class="{ ok: ui.ai_review.enabled }" style="margin:0 0 0 6px"></span></template>
+          <template #label>AI 审核<span class="dot" :class="{ ok: ui.ai.review.enabled }" style="margin:0 0 0 6px"></span></template>
           <div class="pane-h">
             <span class="hint" style="margin:0">规则命中后，让 AI 判断这条值不值得发</span>
-            <Switch v-model="ui.ai_review.enabled" :label="true" />
+            <Switch v-model="ui.ai.review.enabled" :label="true" />
           </div>
-          <el-form label-position="top" :disabled="!ui.ai_review.enabled">
+          <el-form label-position="top" :disabled="!ui.ai.review.enabled">
             <el-form-item label="开启审核的规则">
               <span v-if="!reviewRules.length" class="hint">没有。在「规则」页里给规则打开 AI 审核。</span>
               <el-tag v-for="n in reviewRules" :key="n" style="margin-right:6px">{{ n }}</el-tag>
             </el-form-item>
             <div class="grid four">
               <el-form-item label="默认接口">
-                <el-select v-model="ui.ai_review.profile">
+                <el-select v-model="ui.ai.review.profile">
                   <el-option v-for="n in profileNames" :key="n" :label="n" :value="n" />
                 </el-select>
               </el-form-item>
               <el-form-item label="AI 出错、超时、回答格式不对时">
-                <el-select v-model="ui.ai_review.on_error">
+                <el-select v-model="ui.ai.review.on_error">
                   <el-option value="pass" label="放行（照常发送）" />
                   <el-option value="skip" label="不发" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="出错后重试次数"><Num v-model="ui.ai_review.retries" :min="0" :max="5" width="100%" /></el-form-item>
-              <el-form-item label="送给 AI 的正文最多字数"><Num v-model="ui.ai_review.max_chars" :min="100" :step="100" width="100%" /></el-form-item>
+              <el-form-item label="出错后重试次数"><Num v-model="ui.ai.review.retries" :min="0" :max="5" width="100%" /></el-form-item>
+              <el-form-item label="送给 AI 的正文最多字数"><Num v-model="ui.ai.review.max_chars" :min="100" :step="100" width="100%" /></el-form-item>
             </div>
             <el-form-item>
               <template #label>
                 <span class="lbl-row">默认审核标准（规则没写自己的标准时用这个）
-                  <el-button link type="primary" @click="ui.ai_review.prompt = defaults.review_prompt">恢复默认</el-button></span>
+                  <el-button link type="primary" @click="ui.ai.review.prompt = defaults.review_prompt">恢复默认</el-button></span>
               </template>
-              <el-input type="textarea" v-model="ui.ai_review.prompt" :rows="8" />
+              <el-input type="textarea" v-model="ui.ai.review.prompt" :rows="8" />
             </el-form-item>
           </el-form>
         </el-tab-pane>
 
         <el-tab-pane name="layout">
-          <template #label>AI 排版<span class="dot" :class="{ ok: ui.enable_ai_layout }" style="margin:0 0 0 6px"></span></template>
+          <template #label>AI 排版<span class="dot" :class="{ ok: ui.ai.layout.enabled }" style="margin:0 0 0 6px"></span></template>
           <div class="pane-h">
             <span class="hint" style="margin:0">原文全文交给 AI 整理、分商品排版；链接和口令换成占位符，最后由程序放回去，AI 改不了</span>
-            <Switch v-model="ui.enable_ai_layout" :label="true" />
+            <Switch v-model="ui.ai.layout.enabled" :label="true" />
           </div>
-          <el-form label-position="top" :disabled="!ui.enable_ai_layout">
+          <el-form label-position="top" :disabled="!ui.ai.layout.enabled">
             <div class="grid">
               <el-form-item label="使用接口">
-                <el-select v-model="ui.ai_layout.profile">
+                <el-select v-model="ui.ai.layout.profile">
                   <el-option v-for="n in profileNames" :key="n" :label="n" :value="n" />
                 </el-select>
               </el-form-item>
               <el-form-item label="兜底接口">
-                <el-select v-model="ui.ai_layout.fallback_profile" placeholder="不兜底" clearable :value-on-clear="''">
-                  <el-option v-for="n in profileNames" :key="n" :label="n" :value="n" :disabled="n === ui.ai_layout.profile" />
+                <el-select v-model="ui.ai.layout.fallback_profile" placeholder="不兜底" clearable :value-on-clear="''">
+                  <el-option v-for="n in profileNames" :key="n" :label="n" :value="n" :disabled="n === ui.ai.layout.profile" />
                 </el-select>
                 <div class="hint">主接口出错、超时或结果不合格时，用这套再排一次；都不行才按原文顺序排</div>
               </el-form-item>
@@ -98,9 +98,9 @@ async function remove(i) {
             <el-form-item>
               <template #label>
                 <span class="lbl-row">排版要求
-                  <el-button link type="primary" @click="ui.ai_layout.prompt = defaults.layout_prompt">恢复默认</el-button></span>
+                  <el-button link type="primary" @click="ui.ai.layout.prompt = defaults.layout_prompt">恢复默认</el-button></span>
               </template>
-              <el-input type="textarea" v-model="ui.ai_layout.prompt" :rows="10" />
+              <el-input type="textarea" v-model="ui.ai.layout.prompt" :rows="10" />
               <div class="hint">AI 看到的原文里，链接是〔链接1〕、口令是〔口令1〕，要求里请保留这个说法。结果里出现网址、口令、原文没有的数字、编造的占位符，或者把链接全删了，都不采用。</div>
             </el-form-item>
           </el-form>

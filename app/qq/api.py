@@ -38,12 +38,12 @@ class TokenManager:
     async def get(self):
         async with self._lock:
             s = self._config.get()
-            creds = (s.app_id, s.app_secret)
+            creds = (s.qq.app_id, s.qq.app_secret)
             if self._token and creds == self._creds and time.time() < self._expires_at - 300:
                 return self._token
             status, data = await request_json(
                 self._http, "POST", BASE + "/app/getAppAccessToken",
-                {"appId": s.app_id, "clientSecret": s.app_secret},
+                {"appId": s.qq.app_id, "clientSecret": s.qq.app_secret},
             )
             if status != 200 or "access_token" not in data:
                 raise RuntimeError(f"获取 access_token 失败: HTTP {status} {data}")

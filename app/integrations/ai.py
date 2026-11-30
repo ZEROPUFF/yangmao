@@ -13,9 +13,9 @@ class AIConfigError(AIError):
 
 def get_profile(settings, name):
     """按名字取一套 AI 接口配置；不存在或没填完整时抛 AIConfigError。"""
-    profile = settings.ai_profiles.get(name or "")
+    profile = settings.ai.profiles.get(name or "")
     if profile is None:
-        raise AIConfigError(f"ai_profiles 里没有名为「{name}」的接口配置")
+        raise AIConfigError(f"ai.profiles 里没有名为「{name}」的接口配置")
     if not profile.usable:
         raise AIConfigError(f"AI 接口「{name}」的 base_url / model / api_key 没填完整")
     return profile

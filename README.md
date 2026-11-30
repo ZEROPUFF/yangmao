@@ -16,8 +16,9 @@
    （已经在命令行敲 `python --version` 能出版本号的，跳过这步。需要 3.10 或更新版本。）
 3. 双击 **install_deps.bat**，等它装完依赖（fastapi、uvicorn、httpx、websockets）。
 4. 把 **config.example.json** 复制一份改名为 **config.json**，用记事本打开填好：
-   - `app_id` / `app_secret`：QQ 开放平台（q.qq.com）→ 线报小助手 → 开发设置 → 「查看 AppSecret」；
-   - `push_key`：随便设一串字符，外部脚本调用 `/push` 时要带上；**留空则 /push 拒绝所有请求**。
+   - `qq.app_id` / `qq.app_secret`：QQ 开放平台（q.qq.com）→ 线报小助手 → 开发设置 → 「查看 AppSecret」；
+   - `server.push_key`：随便设一串字符，外部脚本调用 `/push` 时要带上；**留空则 /push 拒绝所有请求**；
+   - `convert` 下的转链账号可以先空着，启动后在管理台「连接与账号」页填。
    **config.json 只放在这台机器上，不要发到聊天里，也不要提交到 git。**
 5. 双击 **start.bat**。看到日志出现「access_token 已刷新」「已上线: 线报小助手」
    就说明机器人活了。这个黑窗口**不要关**，关了程序就停。
@@ -30,7 +31,9 @@
 - 把 config.json 里的 `xianbao_groups`（关键词分组）转换成新的 `rules` 格式，原文件备份为 `config.json.bak`；
 - 把 seen.json 里的线报进度搬进 `data.db`，不会重复推送旧线报。
 
-注意：v2 里 `push_key` 有个写死的默认值，v3 去掉了。如果 config.json 里没有写 `push_key`，/push 会拒绝请求，需要补上。
+注意：v2 里 `push_key` 有个写死的默认值，v3 去掉了。如果 config.json 里没有写 `push_key`，/push 会拒绝请求，需要补上（现在的位置是 `server.push_key`）。
+
+从 v3 早期版本升级时，config.json 里平铺在最外层的配置项（`app_id`、`ztk_appkey`、`enable_convert`……）会在第一次启动时自动搬进对应分组（见下面「配置文件结构」），原文件备份为 `config.json.bak`，不用手改。
 
 ## 让它记住你的群（只做一次）
 
@@ -84,7 +87,7 @@ app/
     replace.py          文字替换（变体还原 / 发出前替换）
     text.py             纯文本处理（正文清洗、链接提取等）
     steps/              每个步骤一个文件
-  integrations/         外部接口：折淘客（京东 / 淘宝）、AI
+  integrations/         外部接口：转链（convert.py 按平台分派到 jd / taobao / pdd，都走折淘客）、AI
   api/admin.py          管理台接口
   static/dist/          管理台页面（web/ 构建出来的，直接提交，服务器上不用装 Node）
 web/                    管理台源码（Vite + Vue 3 单文件组件 + Element Plus 组件库，按需引入）
@@ -108,6 +111,41 @@ pnpm.cmd build         # 改完构建到 app/static/dist/，连同 dist 一起�
 pnpm 的版本写在 `package.json` 的 `packageManager` 里；`pnpm-workspace.yaml` 里的 `allowBuilds` 允许 esbuild 跑安装脚本，删了会装不上。
 
 构建后刷新管理台就是新页面，不用重启程序。
+
+### 配置文件结构
+
+config.json 按用途分组，每组对应管理台的一块：
+
+| 分组 | 内容 | 管理台位置 |
+| --- | --- | --- |
+| `qq` | 机器人 `app_id`、`app_secret`，自动捕获的 `group_openid` | 连接与账号 |
+| `server` | 管理台和 /push 的 `host`、`port`、`push_key` | 连接与账号 |
+| `sources` | 默认拉取间隔 `poll_seconds`，来源列表 `items` | 连接与账号 |
+| `rules` | 规则列表（见下面「改规则」） | 规则 |
+| `filter` | 纯文字帖、内容单薄、合集帖；`aff` 别人的邀请链接；`noise` 正文清理；`dedupe` 去重 | 消息处理 |
+| `convert` | 转链总开关、每条最多链接数；`zhetaoke`、`jd`、`taobao`、`pdd` 各平台的开关和账号 | 连接与账号 |
+| `send` | 发送格式、配图开关、图片数量和尺寸 | 消息处理 |
+| `ai` | `profiles` 各套接口，`review` 审核，`layout` 排版 | AI |
+| `text_replace` | 变体还原 / 发出前替换 | 消息处理 |
+
+### 转链
+
+京东、淘宝、拼多多都走折淘客（`convert.zhetaoke.appkey` 三家共用），每个平台有自己的开关：
+
+```json
+"convert": {
+  "enabled": true, "max_links": 5,
+  "zhetaoke": { "appkey": "..." },
+  "jd": { "enabled": true, "union_id": "..." },
+  "taobao": { "enabled": true, "sid": "...", "pid": "mm_...", "link_mode": "tpwd" },
+  "pdd": { "enabled": true, "app_key": "...", "app_secret": "...", "pid": "..." }
+}
+```
+
+- 某个平台关掉（`enabled: false`）或账号没填全，它的链接原样发出去，其他平台照常转；
+- 淘宝 `link_mode`：`tpwd` 只发淘口令（淘宝链接在 QQ 里打不开），`link` 链接和口令都发；
+- 拼多多用的是自己在拼多多开放平台建的应用（`app_key` / `app_secret`）和多多进宝推广位 `pid`。PID 要先在多多进宝备案，**一个 PID 只在一台机器上调用**，换机器跑要重新备案。拼多多没有口令，消息里只有短链，商品图从商品详情接口拿；
+- 原帖里省掉了 `https://` 的短链（例如 `m.tb.cn/h.xxx`、`p.pinduoduo.com/xxx`）会先补全再转。
 
 ### 改规则
 
@@ -146,19 +184,20 @@ pnpm 的版本写在 `package.json` 的 `packageManager` 里；`pnpm-workspace.y
 
 ### AI 审核和排版
 
-AI 接口写在 `ai_profiles` 里，可以有多套，名字随意；`ai_review`（审核）和 `ai_layout`（排版）按名字引用：
+AI 设置都在 `ai` 里。接口写在 `ai.profiles`，可以有多套，名字随意；`ai.review`（审核）和 `ai.layout`（排版）按名字引用：
 
 ```json
-"ai_profiles": {
-  "review": { "base_url": "https://api.tokenrouter.com/v1", "model": "...", "api_key": "...", "timeout": 25 },
-  "layout": { "base_url": "https://api.runcrate.ai/v1", "model": "...", "api_key": "...", "timeout": 25 }
-},
-"ai_review": { "enabled": true, "profile": "review", "on_error": "pass", "retries": 1, "prompt": "默认审核标准" },
-"enable_ai_layout": false,
-"ai_layout": { "profile": "layout", "fallback_profile": "zhipu", "prompt": "排版要求" }
+"ai": {
+  "profiles": {
+    "review": { "base_url": "https://api.tokenrouter.com/v1", "model": "...", "api_key": "...", "timeout": 25 },
+    "layout": { "base_url": "https://api.runcrate.ai/v1", "model": "...", "api_key": "...", "timeout": 25 }
+  },
+  "review": { "enabled": true, "profile": "review", "on_error": "pass", "retries": 1, "prompt": "默认审核标准" },
+  "layout": { "enabled": false, "profile": "layout", "fallback_profile": "zhipu", "prompt": "排版要求" }
+}
 ```
 
-- 审核只对 `ai_review.enabled` 为 true 的规则生效，总开关在管理台「AI」页；每套接口都有「测试连接」按钮；
+- 审核总开关是 `ai.review.enabled`，只对规则里 `ai_review.enabled` 为 true 的规则生效；每套接口都有「测试连接」按钮；
 - `on_error`：AI 出错、超时、回复格式不对时，`pass` 放行，`skip` 不发；出错会先重试 `retries` 次；
 - 被拒的线报会在日志里写明理由，方便调整审核标准。
 
@@ -170,9 +209,9 @@ AI 排版看到的是原文全文，但链接换成了〔链接1〕、原帖口�
 
 ### 发送格式
 
-`send_format` 决定一条线报怎么发：
+`send.format` 决定一条线报怎么发：
 
-- `markdown`（默认）：标题、正文、可点的链接和所有图片合成**一条** Markdown 消息。图片按原比例缩到 `md_image_width` 宽（默认 150px），高度不超过 `md_image_max_height`（默认 200px），几张图排在同一行。Markdown 发送失败会自动改用经典格式再发一次；
+- `markdown`（默认）：标题、正文、可点的链接和所有图片合成**一条** Markdown 消息。图片按原比例缩到 `send.md_image_width` 宽（默认 150px），高度不超过 `send.md_image_max_height`（默认 200px），几张图排在同一行。Markdown 发送失败会自动改用经典格式再发一次；
 - `classic`：第一张图和文字合成一条消息，其余每张图各发一条。
 
 QQ 群聊的自定义 Markdown 消息从 2026-04-23 起对所有机器人开放，不用申请模版。
@@ -181,16 +220,16 @@ QQ 群聊的自定义 Markdown 消息从 2026-04-23 起对所有机器人开放�
 
 线报酷的列表接口不带图片。要发出去的线报（已经过规则、过滤、去重和 AI 审核）会再请求一次原帖页面，取正文里的图：
 
-- 原帖有图就用原帖的图，最多 `max_images_per_post` 张；原帖没图再用转链拿到的商品主图；
-- 第一张图和文字合成一条消息，其余每张图单独发一条，所以图越多，一条线报在群里占的消息越多；
-- `post_images` 设为 false 可以只用转链商品图；取原帖图片失败时照常发送，只是少了图。
+- 原帖有图就用原帖的图，最多 `send.max_images` 张；原帖没图再用转链拿到的商品主图；
+- 经典格式下第一张图和文字合成一条消息，其余每张图单独发一条，所以图越多，一条线报在群里占的消息越多；
+- `send.post_images` 设为 false 可以只用转链商品图；取原帖图片失败时照常发送，只是少了图。
 
 ### 去重
 
 同一个活动常被好几个人重复发（比如「招行 红包2000份」一小时内能出现五六次）。发送成功的线报会记进 `data.db`，之后标题相似的在一段时间内不再发：
 
 ```json
-"dedupe": { "enabled": true, "window_hours": 12, "similarity": 0.85, "min_chars": 4 }
+"filter": { "dedupe": { "enabled": true, "window_hours": 12, "similarity": 0.85, "min_chars": 4 } }
 ```
 
 - 比较前先去掉空格、标点、表情，变体字也已还原；
@@ -202,7 +241,7 @@ QQ 群聊的自定义 Markdown 消息从 2026-04-23 起对所有机器人开放�
 
 ### 别人的邀请链接
 
-原帖带着别人的个人邀请码、推广链接时整条不发（`aff_filter`）。判断看的是链接，不是「邀请」这个词：
+原帖带着别人的个人邀请码、推广链接时整条不发（`filter.aff`）。判断看的是链接，不是「邀请」这个词：
 
 - 链接参数里有 `inviteCode`、`inviter`、`aff`、`referral_code` 这类参数且有值（`url_params`）；
 - 链接本身是邀请落地页，例如 `…/invited`、`…-fission-…`（`url_patterns`）；
@@ -214,10 +253,10 @@ QQ 群聊的自定义 Markdown 消息从 2026-04-23 起对所有机器人开放�
 
 ### 正文清理
 
-线报酷抓来的正文里有些不是原帖内容的套话，比如赚客吧的版规（「1.特别提醒，询价、询问……」）、「智能AI助手为您解析出二维码链接：」这类提示。收进来时按 `noise_filter.patterns`（每条一个正则表达式）删掉，规则匹配、AI 审核和发出的消息都看不到它们；只动正文，不动标题和链接。
+线报酷抓来的正文里有些不是原帖内容的套话，比如赚客吧的版规（「1.特别提醒，询价、询问……」）、「智能AI助手为您解析出二维码链接：」这类提示。收进来时按 `filter.noise.patterns`（每条一个正则表达式）删掉，规则匹配、AI 审核和发出的消息都看不到它们；只动正文，不动标题和链接。
 
 ```json
-"noise_filter": { "enabled": true, "patterns": ["智能AI助手为您解析出二维码链接[:：]?", "..."] }
+"filter": { "noise": { "enabled": true, "patterns": ["智能AI助手为您解析出二维码链接[:：]?", "..."] } }
 ```
 
 在管理台「消息处理」页可以增删，正则写错了保存时会提示是第几条。
@@ -235,7 +274,7 @@ QQ 群聊的自定义 Markdown 消息从 2026-04-23 起对所有机器人开放�
 
 1. 在 `app/sources/` 下新建文件，写一个继承 `PollSource` 的类，实现 `fetch()`，把网站数据转成 `Item`（参考 `xianbao_fun.py`）；
 2. 在 `app/sources/__init__.py` 的 `SOURCE_TYPES` 里注册；
-3. 在 config.json 的 `sources` 里加一项 `{"id": "唯一标识", "type": "注册的类型名", "name": "显示名", "interval": 300}`，重启程序。
+3. 在 config.json 的 `sources.items` 里加一项 `{"id": "唯一标识", "type": "注册的类型名", "name": "显示名", "interval": 300}`，重启程序。
 
 ### 加一个处理步骤（例如新的 AI 功能）
 

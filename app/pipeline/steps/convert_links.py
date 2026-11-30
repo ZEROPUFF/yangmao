@@ -13,7 +13,7 @@ class ConvertLinks(Step):
         s = ctx.settings
         found = [u for u, is_shop in extract_links(ctx.item.text) if not is_shop]
         ctx.link_count = len(found)
-        max_links = max(1, s.max_links_per_post or 5)
+        max_links = max(1, s.convert.max_links or 5)
         for u in found[:max_links]:
             ctx.links[u] = LinkLine(u, await convert_one(svc.http, s, u))
         return None

@@ -75,8 +75,8 @@ async def on_dispatch(svc, event_type, d):
         group_openid = d.get("group_openid", "")
         if not group_openid:
             return
-        if svc.config.get().group_openid != group_openid:
-            svc.config.update(lambda data: data.update(group_openid=group_openid))
+        if svc.config.get().qq.group_openid != group_openid:
+            svc.config.update(lambda data: data["qq"].update(group_openid=group_openid))
             log(f"已捕获并保存 group_openid: {group_openid}（事件 {event_type}）")
         else:
             log(f"群事件 {event_type}，group_openid 已记录")

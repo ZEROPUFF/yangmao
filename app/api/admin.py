@@ -1,10 +1,11 @@
 """管理台：页面本身 + 状态 / 配置 / 日志 / 测试接口。
 
 配置读写只有一对接口：GET /api/settings 取完整配置（密钥打码），PUT /api/settings 整体保存。
-密钥字段（app_secret、ztk_appkey、各套 AI 接口的 api_key）页面上留空表示不修改。
+密钥字段（见 SECRETS，以及各套 AI 接口的 api_key）GET 时不回显，只给一个 xxx_set 标记；PUT 时留空表示不修改。
 """
 
 import asyncio
+import json
 import os
 import time
 
@@ -29,7 +30,8 @@ from .util import get_svc, read_body
 
 router = APIRouter()
 
-TOP_SECRETS = ("app_secret", "ztk_appkey", "pdd_app_secret")
+# 不回显的密钥：(分组路径, 字段名)
+SECRETS = (("qq", "app_secret"), ("convert.zhetaoke", "appkey"), ("convert.pdd", "app_secret"))
 _background = set()  # 持有后台任务的引用，防止被垃圾回收
 
 
@@ -56,15 +58,15 @@ async def status(request: Request):
     s, st = svc.config.get(), svc.state
     return {
         "ws_online": st.ws_online,
-        "group_openid_set": bool(s.group_openid),
-        "app_id": s.app_id,
+        "group_openid_set": bool(s.qq.group_openid),
+        "app_id": s.qq.app_id,
         "started_at": st.started_at,
         "now": time.time(),
         "last_poll_at": st.last_poll_at,
         "last_poll_sent": st.last_poll_sent,
         "last_error": st.last_error,
         "seen_id": int(svc.store.get_cursor("xianbao_fun") or 0),
-        "cursors": {src.id: svc.store.get_cursor(src.id) for src in s.sources},
+        "cursors": {src.id: svc.store.get_cursor(src.id) for src in s.sources.items},
         "fetched": st.fetched,
         "counters": dict(st.counters),
         "categories": [name for name, _ in st.categories.most_common(30)],
@@ -76,12 +78,25 @@ async def status(request: Request):
 
 # ---------------- 配置 ----------------
 
+def _node(data, path, create=False):
+    """按「a.b」路径取 dict 里的分组；create=True 时缺的层级补成空 dict。"""
+    for key in path.split("."):
+        nxt = data.get(key) if isinstance(data, dict) else None
+        if not isinstance(nxt, dict):
+            if not create:
+                return None
+            nxt = data[key] = {}
+        data = nxt
+    return data
+
+
 def masked(s: Settings) -> dict:
     out = s.model_dump()
-    for k in TOP_SECRETS:
-        out[k + "_set"] = bool(out.get(k))
-        out[k] = ""
-    for p in out["ai_profiles"].values():
+    for path, key in SECRETS:
+        node = _node(out, path)
+        node[key + "_set"] = bool(node.get(key))
+        node[key] = ""
+    for p in out["ai"]["profiles"].values():
         p["api_key_set"] = bool(p.get("api_key"))
         p["api_key"] = ""
     return out
@@ -89,53 +104,63 @@ def masked(s: Settings) -> dict:
 
 def merge_incoming(body: dict, cur: Settings) -> dict:
     """把页面提交的完整配置还原成可保存的 dict：密钥留空的用原值，去掉页面专用字段。"""
-    data = dict(body)
-    for k in TOP_SECRETS:
-        if not str(data.get(k) or "").strip():
-            data[k] = getattr(cur, k)
-        data.pop(k + "_set", None)
+    data = json.loads(json.dumps(body))  # 深拷贝，下面会改嵌套的分组
+    old = cur.model_dump()
+    for path, key in SECRETS:
+        node = _node(data, path, create=True)
+        if not str(node.get(key) or "").strip():
+            node[key] = _node(old, path)[key]
+        node.pop(key + "_set", None)
+    ai = _node(data, "ai", create=True)
     profiles = {}
-    for name, p in (data.get("ai_profiles") or {}).items():
+    for name, p in (ai.get("profiles") or {}).items():
         p = dict(p)
         origin = p.pop("_key_from", None) or name
         p.pop("api_key_set", None)
         if not str(p.get("api_key") or "").strip():
-            old = cur.ai_profiles.get(origin)
-            p["api_key"] = old.api_key if old else ""
+            prev = cur.ai.profiles.get(origin)
+            p["api_key"] = prev.api_key if prev else ""
         name = str(name).strip()
         if name:
             profiles[name] = p
-    data["ai_profiles"] = profiles
-    data["group_openid"] = cur.group_openid  # 由群事件自动捕获，页面不改
+    ai["profiles"] = profiles
+    _node(data, "qq", create=True)["group_openid"] = cur.qq.group_openid  # 由群事件自动捕获，页面不改
     return data
 
 
 def config_warnings(s: Settings) -> list[str]:
     """不会导致保存失败、但多半是配错了的地方。"""
     out = []
-    names = set(s.ai_profiles)
-    if s.ai_review.enabled and s.ai_review.profile not in names:
-        out.append(f"AI 审核的默认接口「{s.ai_review.profile}」不存在")
-    if s.enable_ai_layout and s.ai_layout.profile not in names:
-        out.append(f"AI 排版的接口「{s.ai_layout.profile}」不存在")
-    fb = s.ai_layout.fallback_profile.strip()
-    if s.enable_ai_layout and fb and fb not in names:
+    ai = s.ai
+    names = set(ai.profiles)
+    if ai.review.enabled and ai.review.profile not in names:
+        out.append(f"AI 审核的默认接口「{ai.review.profile}」不存在")
+    if ai.layout.enabled and ai.layout.profile not in names:
+        out.append(f"AI 排版的接口「{ai.layout.profile}」不存在")
+    fb = ai.layout.fallback_profile.strip()
+    if ai.layout.enabled and fb and fb not in names:
         out.append(f"AI 排版的兜底接口「{fb}」不存在")
     for r in s.rules:
         if r.ai_review.enabled and r.ai_review.profile and r.ai_review.profile not in names:
             out.append(f"规则「{r.name}」的 AI 审核接口「{r.ai_review.profile}」不存在")
-    if any(r.ai_review.enabled for r in s.rules) and not s.ai_review.enabled:
+    if any(r.ai_review.enabled for r in s.rules) and not ai.review.enabled:
         out.append("有规则开了 AI 审核，但 AI 审核总开关是关的，这些规则目前不会审核")
-    for name, p in s.ai_profiles.items():
+    for name, p in ai.profiles.items():
         if not p.usable:
             out.append(f"AI 接口「{name}」的地址、模型或 Key 没填完整")
-    if not s.push_key:
+    if not s.server.push_key:
         out.append("没有设置 /push 推送密钥，外部推送会被全部拒绝")
-    pdd = [s.pdd_app_key, s.pdd_app_secret, s.pdd_pid]
-    if any(pdd) and not all(pdd):
-        out.append("拼多多的 App Key、App Secret、PID 要三项都填，拼多多链接才会转链")
+    c = s.convert
+    if c.enabled and not c.zhetaoke.appkey:
+        out.append("转链开着，但没填折淘客 AppKey，所有链接都不会转")
+    if c.enabled and c.jd.enabled and not c.jd.union_id:
+        out.append("京东转链开着，但没填京东 unionId")
+    if c.enabled and c.taobao.enabled and not (c.taobao.sid and c.taobao.pid):
+        out.append("淘宝转链开着，但淘宝 SID 或 PID 没填")
+    pdd = [c.pdd.app_key, c.pdd.app_secret, c.pdd.pid]
+    if c.enabled and c.pdd.enabled and not all(pdd):
+        out.append("拼多多转链开着，但 App Key、App Secret、PID 没填全")
     return out
-
 
 
 def validation_errors(e: ValidationError):
@@ -221,7 +246,7 @@ async def test_push(request: Request):
     svc = get_svc(request)
     body = await read_body(request)
     text = str(body.get("text") or "").strip()
-    group_openid = svc.config.get().group_openid
+    group_openid = svc.config.get().qq.group_openid
     if not text:
         return JSONResponse({"ok": False, "error": "内容为空"}, status_code=400)
     if not group_openid:
@@ -252,7 +277,7 @@ async def test_ai(request: Request):
     origin = p.pop("_key_from", None) or body.get("name") or ""
     p.pop("api_key_set", None)
     if not str(p.get("api_key") or "").strip():
-        old = svc.config.get().ai_profiles.get(origin)
+        old = svc.config.get().ai.profiles.get(origin)
         p["api_key"] = old.api_key if old else ""
     try:
         profile = AIProfile.model_validate(p)

@@ -64,10 +64,10 @@ const tab = ref('match')
         <template #label>内容要求和 AI 审核<span class="dot" :class="{ ok: r.ai_review.enabled }" style="margin:0 0 0 6px"></span></template>
         <el-form label-position="top">
           <el-form-item label="没有链接、口令的纯文字帖">
-            <Seg v-model="r._text" :options="[['inherit', '跟随全局（' + (ui.skip_no_action ? '不发' : '发') + '）'], ['yes', '发'], ['no', '不发']]" />
+            <Seg v-model="r._text" :options="[['inherit', '跟随全局（' + (ui.filter.skip_no_action ? '不发' : '发') + '）'], ['yes', '发'], ['no', '不发']]" />
             <div class="hint">羊毛帖常常只有文字说明，建议选「发」</div>
           </el-form-item>
-          <el-alert v-if="r.ai_review.enabled && !ui.ai_review.enabled" type="warning" :closable="false" show-icon
+          <el-alert v-if="r.ai_review.enabled && !ui.ai.review.enabled" type="warning" :closable="false" show-icon
             title="AI 审核总开关是关的，这条规则目前不会审核。去「AI」页打开。" style="margin-bottom:14px" />
           <el-form-item label="AI 审核">
             <Switch v-model="r.ai_review.enabled" label="命中后交给 AI 判断值不值得发" />
@@ -76,12 +76,12 @@ const tab = ref('match')
             <el-form-item label="用哪套 AI 接口">
               <!-- 空字符串表示「用默认接口」，要当成正常选项显示，不能当成没选 -->
               <el-select v-model="r.ai_review.profile" style="width:260px" :empty-values="[null, undefined]">
-                <el-option value="" :label="'默认（' + ui.ai_review.profile + '）'" />
+                <el-option value="" :label="'默认（' + ui.ai.review.profile + '）'" />
                 <el-option v-for="p in ui._profiles" :key="p._id" :value="p.name" :label="p.name" />
               </el-select>
             </el-form-item>
             <el-form-item label="审核标准">
-              <el-input type="textarea" v-model="r.ai_review.prompt" :rows="9" :placeholder="'留空用默认审核标准：' + ui.ai_review.prompt" />
+              <el-input type="textarea" v-model="r.ai_review.prompt" :rows="9" :placeholder="'留空用默认审核标准：' + ui.ai.review.prompt" />
               <div class="hint">写清楚什么样的通过、什么样的不通过。程序会自动要求 AI 按固定格式回答，不用写格式要求。</div>
             </el-form-item>
           </template>

@@ -6,26 +6,27 @@ from ..context import Step
 
 class Layout(Step):
     """AI 排版：把原文全文（链接和口令换成占位符）交给 AI 整理，结果校验合格才用。
-    主接口出错、超时或结果不合格时，配了兜底接口（ai_layout.fallback_profile）就用它再排一次。
+    主接口出错、超时或结果不合格时，配了兜底接口（ai.layout.fallback_profile）就用它再排一次。
     都不行时 ctx.ai_body 留空，组装消息时按原文顺序排。
-    用哪套 AI 接口、排版要求是什么，见 config.json 的 ai_layout。"""
+    用哪套 AI 接口、排版要求是什么，见 config.json 的 ai.layout。"""
 
     name = "layout"
 
     async def run(self, ctx, svc):
         s, item = ctx.settings, ctx.item
-        if not s.enable_ai_layout:
+        cfg = s.ai.layout
+        if not cfg.enabled:
             return None
         tokenized, tokens = tokenize(item.text, ctx.links)
         if len(tokenized.strip()) < 10:
             return None
         messages = [
-            {"role": "system", "content": s.ai_layout.prompt},
+            {"role": "system", "content": cfg.prompt},
             {"role": "user", "content": f"标题：{item.title}\n原文：{tokenized[:1500]}"},
         ]
-        names = [s.ai_layout.profile]
-        fallback = s.ai_layout.fallback_profile.strip()
-        if fallback and fallback != s.ai_layout.profile:
+        names = [cfg.profile]
+        fallback = cfg.fallback_profile.strip()
+        if fallback and fallback != cfg.profile:
             names.append(fallback)
 
         for i, name in enumerate(names):

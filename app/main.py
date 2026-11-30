@@ -71,7 +71,7 @@ def run():
     except ConfigError as e:
         return _pause_exit(str(e))
     s = config.get()
-    if not s.app_id or not s.app_secret:
-        return _pause_exit("config.json 里还没填 app_id / app_secret，先填好再启动。")
-    log(f"管理台已启动: http://{s.push_host}:{s.push_port}/ （/push 接口也在这个端口）")
-    uvicorn.run(create_app(config), host=s.push_host, port=s.push_port, log_level="warning")
+    if not s.qq.app_id or not s.qq.app_secret:
+        return _pause_exit("config.json 里还没填 qq.app_id / qq.app_secret，先填好再启动。")
+    log(f"管理台已启动: http://{s.server.host}:{s.server.port}/ （/push 接口也在这个端口）")
+    uvicorn.run(create_app(config), host=s.server.host, port=s.server.port, log_level="warning")

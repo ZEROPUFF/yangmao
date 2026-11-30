@@ -1,5 +1,5 @@
 """单个链接转链的统一入口：按链接所属平台分派到 jd / taobao / pdd。
-任何一步失败都返回空的 Conversion，调用方保留原链接。"""
+每个平台在 config.json 的 convert 下有自己的开关和账号；平台关掉、账号没填或转链失败，都返回空的 Conversion，调用方保留原链接。"""
 
 import re
 from dataclasses import dataclass
@@ -26,28 +26,41 @@ class Conversion:
         return {"converted": False if self.drop_link else self.url, "image": self.image, "extra": self.extra}
 
 
+def platform_of(link):
+    """链接属于哪个平台：jd / taobao / pdd / None。"""
+    if JD_HOST_RE.search(link):
+        return "jd"
+    if TB_HOST_RE.search(link):
+        return "taobao"
+    if PDD_HOST_RE.search(link):
+        return "pdd"
+    return None
+
+
 async def convert_one(http, s, link):
-    if not s.enable_convert or not s.ztk_appkey:
+    c = s.convert
+    if not c.enabled or not c.zhetaoke.appkey:
         return Conversion()
     link = re.split(r"[^\x00-\x7F]", link)[0].rstrip(".,;:!?)")
+    platform = platform_of(link)
     conv = Conversion()
     try:
-        if JD_HOST_RE.search(link) and s.jd_union_id:
+        if platform == "jd" and c.jd.enabled and c.jd.union_id:
             conv.url, conv.image, jkl = await convert_jd(http, s, link)
             if jkl:
                 conv.extra = f"复制这条京口令打开京东：{jkl}"
-        elif TB_HOST_RE.search(link):
+        elif platform == "taobao" and c.taobao.enabled:
             tpwd = None
-            if s.ztk_sid_tb and s.tb_pid:
+            if c.taobao.sid and c.taobao.pid:
                 conv.url, tpwd, conv.image = await convert_tb(http, s, link)
                 if tpwd:
                     conv.extra = f"复制这条淘口令打开淘宝：{tpwd}"
-                    if s.tb_link_mode != "link":
+                    if c.taobao.link_mode != "link":
                         conv.drop_link = True
             if conv.image is None:
                 conv.image = await tb_image(http, link)
             conv.is_item = bool(tpwd)
-        elif PDD_HOST_RE.search(link) and pdd_ready(s):
+        elif platform == "pdd" and c.pdd.enabled and pdd_ready(s):
             # 拼多多没有口令，只换短链
             conv.url, conv.image = await convert_pdd(http, s, link)
     except Exception as e:

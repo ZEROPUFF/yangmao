@@ -39,15 +39,15 @@ export function toUI(s) {
     x.match.exclude_categories = x.match.exclude_categories || []
     return x
   })
-  u._profiles = Object.entries(s.ai_profiles || {}).map(([name, p]) => ({ ...clone(p), name, _key_from: name, _id: uid(), _test: null, _busy: false }))
-  delete u.ai_profiles
-  u.sources = (s.sources || []).map(x => ({ ...x, interval: x.interval == null ? '' : x.interval }))
+  u._profiles = Object.entries(s.ai.profiles || {}).map(([name, p]) => ({ ...clone(p), name, _key_from: name, _id: uid(), _test: null, _busy: false }))
+  delete u.ai.profiles
+  u.sources.items = (s.sources.items || []).map(x => ({ ...x, interval: x.interval == null ? '' : x.interval }))
   u._norm = mapRows(s.text_replace.normalize_map)
   u._obf = mapRows(s.text_replace.obfuscate_map)
-  u._noise = (s.noise_filter.patterns || []).join('\n')
-  u._affParams = (s.aff_filter.url_params || []).join('，')
-  u._affUrl = (s.aff_filter.url_patterns || []).join('\n')
-  u._affText = (s.aff_filter.text_patterns || []).join('\n')
+  u._noise = (s.filter.noise.patterns || []).join('\n')
+  u._affParams = (s.filter.aff.url_params || []).join('，')
+  u._affUrl = (s.filter.aff.url_patterns || []).join('\n')
+  u._affText = (s.filter.aff.text_patterns || []).join('\n')
   return u
 }
 
@@ -63,31 +63,33 @@ export function fromUI(u) {
     x.allow_text_only = r._text === 'inherit' ? null : r._text === 'yes'
     return x
   })
-  s.ai_profiles = {}
+  s.ai.profiles = {}
   for (const p of u._profiles) {
     const x = {}
     for (const [k, v] of Object.entries(p)) if (!k.startsWith('_') && k !== 'name') x[k] = clone(v)
     x._key_from = p._key_from || ''
-    s.ai_profiles[p.name.trim()] = x
+    s.ai.profiles[p.name.trim()] = x
   }
-  s.sources = u.sources.map(x => ({ ...x, interval: x.interval === '' || x.interval == null ? null : Number(x.interval) }))
+  s.sources.items = u.sources.items.map(x => ({ ...x, interval: x.interval === '' || x.interval == null ? null : Number(x.interval) }))
   s.text_replace.normalize_map = Object.fromEntries(u._norm.filter(r => r.k).map(r => [r.k, r.v]))
   s.text_replace.obfuscate_map = Object.fromEntries(u._obf.filter(r => r.k).map(r => [r.k, r.v]))
-  s.noise_filter.patterns = lines(u._noise)
-  s.aff_filter.url_params = splitList(u._affParams)
-  s.aff_filter.url_patterns = lines(u._affUrl)
-  s.aff_filter.text_patterns = lines(u._affText)
+  s.filter.noise.patterns = lines(u._noise)
+  s.filter.aff.url_params = splitList(u._affParams)
+  s.filter.aff.url_patterns = lines(u._affUrl)
+  s.filter.aff.text_patterns = lines(u._affText)
   return s
 }
 
 // 保存失败时把字段路径翻成中文，例如 rules.0.match.scope → 规则 › 第1条 › 匹配条件 › scope
 const FIELD_NAMES = {
-  rules: '规则', match: '匹配条件', max_price: '价格上限', ai_profiles: 'AI 接口', timeout: '超时', temperature: '温度',
-  ai_review: 'AI 审核', retries: '重试次数', max_chars: '正文最多字数', dedupe: '去重', window_hours: '时间窗口',
-  similarity: '相似度', min_chars: '短标题字数', xianbao_poll_seconds: '拉取间隔', push_port: '端口', sources: '来源',
-  interval: '间隔', min_prose_chars: '单薄阈值', roundup_min_links: '合集链接数', max_links_per_post: '最多链接数',
-  max_images_per_post: '最多配图数', noise_filter: '正文清理', patterns: '规则', md_image_width: '图片宽度',
-  md_image_max_height: '图片最大高度',
+  qq: 'QQ 机器人', server: '管理台', port: '端口', sources: '来源', items: '列表', poll_seconds: '拉取间隔',
+  interval: '间隔', rules: '规则', match: '匹配条件', max_price: '价格上限', filter: '内容过滤',
+  min_prose_chars: '单薄阈值', roundup_min_links: '合集链接数', aff: '邀请链接', noise: '正文清理', patterns: '规则',
+  url_patterns: '链接正则', text_patterns: '正文正则', dedupe: '去重', window_hours: '时间窗口', similarity: '相似度',
+  min_chars: '短标题字数', convert: '转链', max_links: '最多链接数', taobao: '淘宝', jd: '京东', pdd: '拼多多',
+  link_mode: '发送形式', send: '发送', max_images: '最多配图数', md_image_width: '图片宽度',
+  md_image_max_height: '图片最大高度', ai: 'AI', profiles: '接口', review: '审核', layout: '排版',
+  timeout: '超时', temperature: '温度', retries: '重试次数', max_chars: '正文最多字数',
 }
 
 export function errorText(e) {

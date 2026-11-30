@@ -25,7 +25,7 @@ async def convert_tb(http, s, link):
     解析顺序：短链落地页里的 s.click 长链接（最稳）→ 短链本身。"""
     if "m.tb.cn" in link:
         link = link.rstrip("=")  # 原帖里短链尾巴常粘连 === 之类的脏字符
-    base = {"appkey": s.ztk_appkey, "sid": s.ztk_sid_tb, "pid": s.tb_pid}
+    base = {"appkey": s.convert.zhetaoke.appkey, "sid": s.convert.taobao.sid, "pid": s.convert.taobao.pid}
     link_candidates = [link]
     m = re.match(r"(https?://(?:m|s)\.tb\.cn/h\.)([A-Za-z0-9]+)", link)
     if m and len(m.group(2)) > 7:

@@ -18,14 +18,14 @@ class Scheduler:
         return [asyncio.create_task(self._loop(src)) for src in self.sources]
 
     def _source_cfg(self, src):
-        for cfg in self.svc.config.get().sources:
+        for cfg in self.svc.config.get().sources.items:
             if cfg.id == src.id:
                 return cfg
         return None
 
     def _interval(self, src):
         cfg = self._source_cfg(src)
-        seconds = (cfg.interval if cfg and cfg.interval else None) or self.svc.config.get().xianbao_poll_seconds
+        seconds = (cfg.interval if cfg and cfg.interval else None) or self.svc.config.get().sources.poll_seconds
         return max(10, int(seconds or 60))
 
     async def poll_source(self, src):

@@ -111,9 +111,10 @@ export const allCategories = computed(() => {
 export function profileUsage(name) {
   if (!ui.value || !name) return []
   const u = []
-  if (ui.value.ai_review.profile === name) u.push('审核默认')
-  if (ui.value.ai_layout.profile === name) u.push('排版')
-  if (ui.value.ai_layout.fallback_profile === name) u.push('排版兜底')
+  const ai = ui.value.ai
+  if (ai.review.profile === name) u.push('审核默认')
+  if (ai.layout.profile === name) u.push('排版')
+  if (ai.layout.fallback_profile === name) u.push('排版兜底')
   ui.value.rules.forEach(r => { if (r.ai_review.profile === name) u.push('规则「' + r.name + '」') })
   return u
 }

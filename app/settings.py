@@ -1,8 +1,11 @@
 """配置：config.json 的结构定义（Pydantic）和带锁的读写。
 
-- 加配置项：在 Settings 里加一个字段并给默认值，旧的 config.json 不用改。
-- 规则(rules)和来源(sources)都是列表，每一项的结构见 Rule / SourceConfig。
-- AI 接口写在 ai_profiles 里（名字随意），ai_review / ai_layout 按名字引用。
+config.json 按用途分组：qq（机器人）、server（管理台和推送口）、sources（线报来源）、rules（规则）、
+filter（内容过滤、邀请链接、正文清理、去重）、convert（转链，每个平台单独开关和账号）、
+send（发送格式和配图）、ai（接口、审核、排版）、text_replace（文字替换）。
+
+- 加配置项：在对应分组里加一个字段并给默认值，旧的 config.json 不用改。
+- v3 之前是平铺写法（app_id、ztk_appkey…都在最外层），启动时自动升级成分组写法，原文件备份为 config.json.bak。
 - 程序运行中手动改了 config.json 也会生效（按文件修改时间自动重新读取）。
 """
 
@@ -35,9 +38,9 @@ class RuleMatch(_Model):
 
 
 class RuleAIReview(_Model):
-    enabled: bool = False      # 这条规则命中的线报要不要过 AI 审核（还需全局 ai_review.enabled 打开）
-    profile: str = ""          # 用哪套 AI 接口；留空用全局 ai_review.profile
-    prompt: str = ""           # 审核标准；留空用全局 ai_review.prompt
+    enabled: bool = False      # 这条规则命中的线报要不要过 AI 审核（还需全局 ai.review.enabled 打开）
+    profile: str = ""          # 用哪套 AI 接口；留空用全局 ai.review.profile
+    prompt: str = ""           # 审核标准；留空用全局 ai.review.prompt
 
 
 class Rule(_Model):
@@ -45,7 +48,7 @@ class Rule(_Model):
     enabled: bool = True
     label: str = ""  # 消息开头【】里的文字，留空用 name
     match: RuleMatch = Field(default_factory=RuleMatch)
-    allow_text_only: bool | None = None  # 没链接/口令的纯文字帖发不发；留空跟随全局 skip_no_action
+    allow_text_only: bool | None = None  # 没链接/口令的纯文字帖发不发；留空跟随全局 filter.skip_no_action
     ai_review: RuleAIReview = Field(default_factory=RuleAIReview)
 
     @property
@@ -108,6 +111,7 @@ class AIReviewConfig(_Model):
 
 
 class AILayoutConfig(_Model):
+    enabled: bool = False
     profile: str = "layout"
     # 兜底接口：主接口出错、超时或结果不合格时，用这套再排一次；留空不兜底
     fallback_profile: str = ""
@@ -231,7 +235,7 @@ class SourceConfig(_Model):
     type: str                     # 对应 app/sources/__init__.py 里注册的来源类型
     name: str = ""
     enabled: bool = True
-    interval: int | None = None   # 轮询间隔秒数；留空用 xianbao_poll_seconds
+    interval: int | None = None   # 轮询间隔秒数；留空用 sources.poll_seconds
 
 
 DEFAULT_RULES = [
@@ -250,56 +254,99 @@ DEFAULT_SOURCES = [
 ]
 
 
-class Settings(_Model):
-    # QQ 机器人
+# ---------------- 按用途分组的配置 ----------------
+
+class QQConfig(_Model):
+    """QQ 官方机器人。group_openid 由群事件自动捕获，不用手填。"""
     app_id: str = ""
     app_secret: str = ""
     group_openid: str = ""
-    # 管理台 / 推送口
-    push_host: str = "127.0.0.1"
-    push_port: int = 18080
-    push_key: str = ""
-    # 来源与规则
-    xianbao_poll_seconds: int = 60
-    sources: list[SourceConfig] = Field(default_factory=lambda: [SourceConfig(**s) for s in DEFAULT_SOURCES])
-    rules: list[Rule] = Field(default_factory=lambda: [Rule(**r) for r in DEFAULT_RULES])
-    # 处理开关
-    enable_convert: bool = True
-    enable_image: bool = True
-    enable_roundup: bool = True
-    roundup_min_links: int = 3
-    max_links_per_post: int = 5   # 每条线报最多转链、发送几个链接（按原文顺序，店铺链接不算）
-    min_prose_chars: int = 12
-    tb_link_mode: str = "tpwd"
-    max_images_per_post: int = 3
-    post_images: bool = True   # 配原帖里的图（原帖有图就用原帖的，没有再用转链拿到的商品图）
-    # 发送格式：markdown = 文字、可点链接和所有图片合成一条消息；classic = 第一张图配文字，其余图各发一条
-    send_format: Literal["markdown", "classic"] = "markdown"
+
+
+class ServerConfig(_Model):
+    """管理台和 /push 推送口（同一个端口）。改地址或端口要重启。"""
+    host: str = "127.0.0.1"
+    port: int = 18080
+    push_key: str = ""   # /push 的密钥；留空则拒绝所有推送
+
+
+class SourcesConfig(_Model):
+    poll_seconds: int = 60   # 默认拉取间隔；来源自己设了 interval 的用自己的
+    items: list[SourceConfig] = Field(default_factory=lambda: [SourceConfig(**s) for s in DEFAULT_SOURCES])
+
+
+class FilterConfig(_Model):
+    """命中规则之后的内容过滤。"""
+    skip_no_action: bool = True    # 没链接/口令/小程序的纯文字帖不发（规则可以单独覆盖）
+    min_prose_chars: int = 12      # 没链接、有效文字又少于这么多字的不发
+    roundup: bool = True           # 合集帖（链接多、又没有具体商品）发不发
+    roundup_min_links: int = 3     # 链接数达到这个数且没有具体商品，算合集帖
+    aff: AffFilterConfig = Field(default_factory=AffFilterConfig)        # 别人的邀请链接
+    noise: NoiseFilterConfig = Field(default_factory=NoiseFilterConfig)  # 正文清理（版规、自动提示）
+    dedupe: DedupeConfig = Field(default_factory=DedupeConfig)           # 去重
+
+
+class ZhetaokeConfig(_Model):
+    appkey: str = ""   # 折淘客 AppKey，京东、淘宝、拼多多转链都走折淘客
+
+
+class JDConvertConfig(_Model):
+    enabled: bool = True
+    union_id: str = ""
+
+
+class TaobaoConvertConfig(_Model):
+    enabled: bool = True
+    sid: str = ""                                 # 折淘客里的淘宝授权 SID（导购）
+    pid: str = ""                                 # 淘宝联盟推广位 mm_xxx_xxx_xxx
+    link_mode: Literal["tpwd", "link"] = "tpwd"   # tpwd = 只发淘口令；link = 链接 + 淘口令
+
+
+class PddConvertConfig(_Model):
+    """自己在拼多多开放平台建的应用 + 多多进宝推广位。PID 要先备案，且只在一台机器上调用。"""
+    enabled: bool = True
+    app_key: str = ""
+    app_secret: str = ""
+    pid: str = ""
+
+
+class ConvertConfig(_Model):
+    """转链：总开关 + 每个平台各自的开关和账号。某个平台关掉或账号没填，它的链接原样发出去。"""
+    enabled: bool = True
+    max_links: int = 5   # 每条线报最多转链、发送几个链接（按原文顺序，店铺链接不算）
+    zhetaoke: ZhetaokeConfig = Field(default_factory=ZhetaokeConfig)
+    jd: JDConvertConfig = Field(default_factory=JDConvertConfig)
+    taobao: TaobaoConvertConfig = Field(default_factory=TaobaoConvertConfig)
+    pdd: PddConvertConfig = Field(default_factory=PddConvertConfig)
+
+
+class SendConfig(_Model):
+    # markdown = 文字、可点链接和所有图片合成一条消息；classic = 第一张图配文字，其余图各发一条
+    format: Literal["markdown", "classic"] = "markdown"
+    images: bool = True              # 配图；关掉只发文字
+    post_images: bool = True         # 原帖有图就用原帖的图，没有再用转链拿到的商品图
+    max_images: int = 3
     md_image_width: int = 150        # Markdown 里每张图的显示宽度（px），高度按原图比例
     md_image_max_height: int = 200   # 显示高度上限（px），长图会按这个再缩小
-    skip_no_action: bool = True
-    # AI：接口配置（可以有多套），以及审核、排版各自用哪套
-    ai_profiles: dict[str, AIProfile] = Field(default_factory=lambda: {"layout": AIProfile(**DEFAULT_LAYOUT_PROFILE)})
-    ai_review: AIReviewConfig = Field(default_factory=AIReviewConfig)
-    enable_ai_layout: bool = False
-    ai_layout: AILayoutConfig = Field(default_factory=AILayoutConfig)
-    # 正文清理（删掉版规、自动提示这类套话）
-    noise_filter: NoiseFilterConfig = Field(default_factory=NoiseFilterConfig)
-    # 别人的邀请 / aff 链接：带了就整条不发
-    aff_filter: AffFilterConfig = Field(default_factory=AffFilterConfig)
-    # 文字替换（变体还原 / 发出前替换）
-    text_replace: TextReplaceConfig = Field(default_factory=TextReplaceConfig)
-    # 去重
-    dedupe: DedupeConfig = Field(default_factory=DedupeConfig)
-    # 转链账号
-    ztk_appkey: str = ""
-    ztk_sid_tb: str = ""
-    tb_pid: str = ""
-    jd_union_id: str = ""
-    # 拼多多：自己在拼多多开放平台建的应用 + 多多进宝推广位，三项都填了才转链（步骤见 pdd-zhuanlian-tutorial.md）
-    pdd_app_key: str = ""
-    pdd_app_secret: str = ""
-    pdd_pid: str = ""
+
+
+class AIConfig(_Model):
+    """AI 接口可以配多套（名字随意），审核和排版按名字引用。"""
+    profiles: dict[str, AIProfile] = Field(default_factory=lambda: {"layout": AIProfile(**DEFAULT_LAYOUT_PROFILE)})
+    review: AIReviewConfig = Field(default_factory=AIReviewConfig)
+    layout: AILayoutConfig = Field(default_factory=AILayoutConfig)
+
+
+class Settings(_Model):
+    qq: QQConfig = Field(default_factory=QQConfig)
+    server: ServerConfig = Field(default_factory=ServerConfig)
+    sources: SourcesConfig = Field(default_factory=SourcesConfig)
+    rules: list[Rule] = Field(default_factory=lambda: [Rule(**r) for r in DEFAULT_RULES])
+    filter: FilterConfig = Field(default_factory=FilterConfig)
+    convert: ConvertConfig = Field(default_factory=ConvertConfig)
+    send: SendConfig = Field(default_factory=SendConfig)
+    ai: AIConfig = Field(default_factory=AIConfig)
+    text_replace: TextReplaceConfig = Field(default_factory=TextReplaceConfig)   # 变体还原 / 发出前替换
 
 
 class ConfigError(Exception):
@@ -332,12 +379,54 @@ def _migrate(raw):
                 "model": legacy_ai.get("ai_model") or DEFAULT_LAYOUT_PROFILE["model"],
                 "api_key": legacy_ai.get("ai_api_key") or "",
             }}
+    changed |= _group_flat_keys(raw)
     # 排版提示词还是旧默认值的，换成支持占位符的新默认值（自己改过的不动）
-    layout = raw.get("ai_layout")
+    layout = (raw.get("ai") or {}).get("layout") if isinstance(raw.get("ai"), dict) else None
     if isinstance(layout, dict) and layout.get("prompt") == LEGACY_LAYOUT_PROMPT:
         layout["prompt"] = DEFAULT_LAYOUT_PROMPT
         changed = True
     return raw, changed
+
+
+# 旧的平铺写法 → 分组写法：(旧字段, 新位置)
+_FLAT_TO_GROUPED = [
+    ("app_id", "qq.app_id"), ("app_secret", "qq.app_secret"), ("group_openid", "qq.group_openid"),
+    ("push_host", "server.host"), ("push_port", "server.port"), ("push_key", "server.push_key"),
+    ("xianbao_poll_seconds", "sources.poll_seconds"),
+    ("skip_no_action", "filter.skip_no_action"), ("min_prose_chars", "filter.min_prose_chars"),
+    ("enable_roundup", "filter.roundup"), ("roundup_min_links", "filter.roundup_min_links"),
+    ("aff_filter", "filter.aff"), ("noise_filter", "filter.noise"), ("dedupe", "filter.dedupe"),
+    ("enable_convert", "convert.enabled"), ("max_links_per_post", "convert.max_links"),
+    ("ztk_appkey", "convert.zhetaoke.appkey"), ("jd_union_id", "convert.jd.union_id"),
+    ("ztk_sid_tb", "convert.taobao.sid"), ("tb_pid", "convert.taobao.pid"), ("tb_link_mode", "convert.taobao.link_mode"),
+    ("pdd_app_key", "convert.pdd.app_key"), ("pdd_app_secret", "convert.pdd.app_secret"), ("pdd_pid", "convert.pdd.pid"),
+    ("send_format", "send.format"), ("enable_image", "send.images"), ("post_images", "send.post_images"),
+    ("max_images_per_post", "send.max_images"), ("md_image_width", "send.md_image_width"),
+    ("md_image_max_height", "send.md_image_max_height"),
+    ("ai_profiles", "ai.profiles"), ("ai_review", "ai.review"), ("ai_layout", "ai.layout"),
+    ("enable_ai_layout", "ai.layout.enabled"),   # 要排在 ai_layout 后面，放进搬过去的 layout 里
+]
+
+
+def _group_flat_keys(raw):
+    """把最外层的旧字段搬进对应分组。新位置已经有值的不覆盖。返回是否有改动。"""
+    changed = False
+    if isinstance(raw.get("sources"), list):   # 旧写法 sources 是来源列表，现在是 {poll_seconds, items}
+        raw["sources"] = {"items": raw["sources"]}
+        changed = True
+    for old, new in _FLAT_TO_GROUPED:
+        if old not in raw:
+            continue
+        value = raw.pop(old)
+        changed = True
+        *path, last = new.split(".")
+        node = raw
+        for key in path:
+            if not isinstance(node.get(key), dict):
+                node[key] = {}
+            node = node[key]
+        node.setdefault(last, value)
+    return changed
 
 
 class ConfigStore:

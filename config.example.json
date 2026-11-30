@@ -1,12 +1,34 @@
 {
-    "app_id": "",
-    "app_secret": "",
-    "group_openid": "",
-    "push_host": "127.0.0.1",
-    "push_key": "",
-    "push_port": 18080,
-    "ztk_appkey": "",
-    "ztk_sid_tb": "",
-    "tb_pid": "",
-    "jd_union_id": ""
+    "qq": {
+        "app_id": "",
+        "app_secret": "",
+        "group_openid": ""
+    },
+    "server": {
+        "host": "127.0.0.1",
+        "port": 18080,
+        "push_key": ""
+    },
+    "convert": {
+        "enabled": true,
+        "zhetaoke": {
+            "appkey": ""
+        },
+        "jd": {
+            "enabled": true,
+            "union_id": ""
+        },
+        "taobao": {
+            "enabled": true,
+            "sid": "",
+            "pid": "",
+            "link_mode": "tpwd"
+        },
+        "pdd": {
+            "enabled": true,
+            "app_key": "",
+            "app_secret": "",
+            "pid": ""
+        }
+    }
 }

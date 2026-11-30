@@ -46,8 +46,8 @@ _noise_cache = {}
 
 
 def strip_noise(settings, text):
-    """删掉正文里的套话（config.json 的 noise_filter.patterns），删完把多出来的空白收一收。"""
-    cfg = settings.noise_filter
+    """删掉正文里的套话（config.json 的 filter.noise.patterns），删完把多出来的空白收一收。"""
+    cfg = settings.filter.noise
     if not text or not cfg.enabled or not cfg.patterns:
         return text
     key = tuple(cfg.patterns)

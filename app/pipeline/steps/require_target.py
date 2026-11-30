@@ -7,6 +7,6 @@ class RequireTarget(Step):
     name = "require_target"
 
     async def run(self, ctx, svc):
-        if not ctx.settings.group_openid:
+        if not ctx.settings.qq.group_openid:
             return Halt("线报命中但 group_openid 未捕获，跳过本轮发送", code="no_target")
         return None
