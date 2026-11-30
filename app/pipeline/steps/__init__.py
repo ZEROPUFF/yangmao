@@ -2,6 +2,7 @@
 
 from .ai_review import AIReview
 from .convert_links import ConvertLinks
+from .dedupe import Dedupe
 from .layout import Layout
 from .match_rules import MatchRules
 from .normalize import Normalize
@@ -12,6 +13,6 @@ from .roundup import Roundup
 from .send import SendToGroup
 
 __all__ = [
-    "AIReview", "ConvertLinks", "Layout", "MatchRules", "Normalize", "QualityGate",
+    "AIReview", "ConvertLinks", "Dedupe", "Layout", "MatchRules", "Normalize", "QualityGate",
     "Render", "RequireTarget", "Roundup", "SendToGroup",
 ]

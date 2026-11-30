@@ -109,6 +109,14 @@ DEFAULT_OBFUSCATE_MAP = {
 }
 
 
+class DedupeConfig(_Model):
+    """标题相似的线报在一段时间内只发一次（同一活动常被好几个人重复发）。"""
+    enabled: bool = True
+    window_hours: float = 12      # 和多久以内发过的比
+    similarity: float = 0.85      # 两个标题对上的字数占较短那个的比例，达到多少算重复（0~1，越大越严格）
+    min_chars: int = 4            # 较短的标题不到这么多字时，只有完全相同才算重复
+
+
 class TextReplaceConfig(_Model):
     normalize: bool = True
     normalize_map: dict[str, str] = Field(default_factory=lambda: dict(DEFAULT_NORMALIZE_MAP))
@@ -170,6 +178,8 @@ class Settings(_Model):
     ai_layout: AILayoutConfig = Field(default_factory=AILayoutConfig)
     # 文字替换（变体还原 / 发出前替换）
     text_replace: TextReplaceConfig = Field(default_factory=TextReplaceConfig)
+    # 去重
+    dedupe: DedupeConfig = Field(default_factory=DedupeConfig)
     # 转链账号
     ztk_appkey: str = ""
     ztk_sid_tb: str = ""

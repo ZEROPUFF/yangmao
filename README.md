@@ -58,7 +58,7 @@ app/
   main.py               组装各部件，启动管理台、QQ 网关和轮询
   settings.py           config.json 的结构定义和读写（所有配置项和默认值都在这里）
   scheduler.py          每个来源一个独立的轮询循环
-  store.py              data.db：各来源的拉取进度
+  store.py              data.db：各来源的拉取进度、发送记录（去重用）
   qq/                   QQ 机器人：token、发消息、WebSocket 网关
   sources/              线报来源
     base.py             来源的统一接口（Item、PollSource）
@@ -127,6 +127,21 @@ AI 接口写在 `ai_profiles` 里，可以有多套，名字随意；`ai_review`
 - 审核只对 `ai_review.enabled` 为 true 的规则生效，总开关在管理台「AI 审核与排版」里；
 - `on_error`：AI 出错、超时、回复格式不对时，`pass` 放行，`skip` 不发；出错会先重试 `retries` 次；
 - 被拒的线报会在日志里写明理由，方便调整审核标准。
+
+### 去重
+
+同一个活动常被好几个人重复发（比如「招行 红包2000份」一小时内能出现五六次）。发送成功的线报会记进 `data.db`，之后标题相似的在一段时间内不再发：
+
+```json
+"dedupe": { "enabled": true, "window_hours": 12, "similarity": 0.85, "min_chars": 4 }
+```
+
+- 比较前先去掉空格、标点、表情，变体字也已还原；
+- 两个标题按顺序对上的字数占较短那个的比例 ≥ `similarity` 算重复；
+- 较短标题里的数字必须都在较长标题里出现，所以「云闪付20红包」和「云闪付10元红包」不算重复；
+- 较短标题不到 `min_chars` 个字时，只有完全相同才算重复。
+
+被判重复的会在日志里写明和哪条重复。误判多了就调高 `similarity`，漏判多了就调低。
 
 ### 文字替换
 

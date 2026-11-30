@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from ..log import log
 from .context import Halt, PostContext, Skip
 from .steps import (
-    AIReview, ConvertLinks, Layout, MatchRules, Normalize, QualityGate, Render, RequireTarget, Roundup,
+    AIReview, ConvertLinks, Dedupe, Layout, MatchRules, Normalize, QualityGate, Render, RequireTarget, Roundup,
     SendToGroup,
 )
 
@@ -14,6 +14,7 @@ DEFAULT_STEPS = [
     MatchRules(),     # 规则匹配，决定发不发、用什么标签
     RequireTarget(),  # 目标群还没捕获就先停
     QualityGate(),    # 纯文字、太单薄的不发
+    Dedupe(),         # 和最近发过的标题相似就不发
     AIReview(),       # AI 审核（按规则开关；放在转链前，被拒的不浪费转链调用）
     ConvertLinks(),   # 转链 + 商品图
     Roundup(),        # 合集判定

@@ -1,5 +1,6 @@
 from ...log import log
 from ..context import Halt, Step
+from .dedupe import record_sent
 
 
 class SendToGroup(Step):
@@ -12,4 +13,5 @@ class SendToGroup(Step):
         log(f"{ctx.item.ref} 命中「{ctx.rule.name}/{ctx.keyword}」发送结果: HTTP {status} {resp}")
         if status not in (200, 201):
             return Halt(f"{ctx.item.ref} 发送失败，下一轮重试")
+        record_sent(svc.store, ctx)  # 去重要用
         return None

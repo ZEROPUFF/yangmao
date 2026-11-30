@@ -1,7 +1,7 @@
 """持久化数据（data.db，SQLite）。
 
 cursors 表：每个来源各自的拉取进度，例如线报酷记的是「已处理到的文章 id」。
-以后做跨来源去重时，在这里加一张已发送记录表即可。
+sent 表：发送成功的记录，去重时拿来比对；只保留最近 7 天。
 """
 
 import json
@@ -22,6 +22,12 @@ class Store:
             "CREATE TABLE IF NOT EXISTS cursors ("
             " source TEXT PRIMARY KEY, cursor TEXT NOT NULL, updated_at REAL NOT NULL)"
         )
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS sent ("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, source_id TEXT NOT NULL,"
+            " rule TEXT NOT NULL, title TEXT NOT NULL, fingerprint TEXT NOT NULL, sent_at REAL NOT NULL)"
+        )
+        self._db.execute("CREATE INDEX IF NOT EXISTS sent_at_idx ON sent (sent_at)")
         self._db.commit()
         self._migrate_legacy_seen()
 
@@ -38,6 +44,26 @@ class Store:
                 (source, str(cursor), time.time()),
             )
             self._db.commit()
+
+    KEEP_SENT_SECONDS = 7 * 86400
+
+    def add_sent(self, source, source_id, rule, title, fingerprint, sent_at=None):
+        now = time.time()
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO sent (source, source_id, rule, title, fingerprint, sent_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (source, str(source_id), rule, title, fingerprint, sent_at or now),
+            )
+            self._db.execute("DELETE FROM sent WHERE sent_at < ?", (now - self.KEEP_SENT_SECONDS,))
+            self._db.commit()
+
+    def recent_sent(self, since):
+        """since 之后发送的记录：[(fingerprint, title, sent_at)]，新的在前。"""
+        with self._lock:
+            return self._db.execute(
+                "SELECT fingerprint, title, sent_at FROM sent WHERE sent_at >= ? ORDER BY sent_at DESC",
+                (since,),
+            ).fetchall()
 
     def close(self):
         with self._lock:
