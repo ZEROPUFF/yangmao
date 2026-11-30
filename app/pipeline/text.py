@@ -7,8 +7,23 @@ TKL_TEXT_RE = re.compile(r"(?:￥|¥|\$)[A-Za-z0-9]{6,}(?:￥|¥|\$)|！[A-Za-z0
 ACTION_MARKERS = ("#小程序", "小程序：", "小程序/", "wxaurl")
 URL_TAIL_JUNK = ".,;:!?)*"  # 「-」不去：有的短链本身以 - 结尾
 
+# 原帖里常省掉 https:// 的电商短链 / 商品页域名（例如「🔗 m.tb.cn/h.jpjbPwE」）。
+# 只认这些域名，不是什么「xxx.com」都补，免得把正文里随口提到的网站名当成链接
+BARE_LINK_HOSTS = (
+    r"(?:m|s|e)\.tb\.cn", r"u\.jd\.com", r"3\.cn", r"item(?:\.m)?\.jd\.com", r"item\.taobao\.com",
+    r"detail\.tmall\.com", r"s\.click\.taobao\.com", r"uland\.taobao\.com", r"mobile\.yangkeduo\.com",
+    r"p\.pinduoduo\.com", r"v\.douyin\.com", r"t\.cn", r"dwz\.cn", r"url\.cn",
+)
+# 前面不能紧挨着字母数字和 / . : @（那是别的网址的一部分，或者已经带了 https://），后面要跟着 /路径
+_BARE_LINK_RE = re.compile(r"(?<![A-Za-z0-9/.:@\-])((?:" + "|".join(BARE_LINK_HOSTS) + r")/[A-Za-z0-9])", re.I)
+
 # 链接前面紧挨着「店铺：」的是店铺首页，不是这次的优惠，不发
 SHOP_LABEL_RE = re.compile(r"(?:店铺链接|店铺首页|店铺|进店)\s*[:：]\s*$")
+
+
+def add_scheme(raw):
+    """给省掉了 https:// 的电商短链补上，后面识别链接、转链才认得。"""
+    return _BARE_LINK_RE.sub(r"https://\1", raw or "")
 
 
 def has_actionable(raw):
