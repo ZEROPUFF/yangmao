@@ -467,12 +467,18 @@ def _migrate(raw):
                 "api_key": legacy_ai.get("ai_api_key") or "",
             }}
     changed |= _group_flat_keys(raw)
-    # 排版提示词还是旧默认值的，换成支持占位符的新默认值（自己改过的不动）
+    changed |= _upgrade_layout_prompt(raw)
+    return raw, changed
+
+
+def _upgrade_layout_prompt(raw):
+    """排版要求还是旧默认值的，换成新默认值（自己改过的不动）。返回是否有改动。
+    管理台保存时也要过一遍：旧页面没刷新就保存，会把旧默认值写回来。"""
     layout = (raw.get("ai") or {}).get("layout") if isinstance(raw.get("ai"), dict) else None
     if isinstance(layout, dict) and layout.get("prompt") in (LEGACY_LAYOUT_PROMPT, LAYOUT_PROMPT_V2):
         layout["prompt"] = DEFAULT_LAYOUT_PROMPT
-        changed = True
-    return raw, changed
+        return True
+    return False
 
 
 # 旧的平铺写法 → 分组写法：(旧字段, 新位置)
@@ -542,6 +548,7 @@ class ConfigStore:
         with self._lock:
             data = self.get().model_dump()
             fn(data)
+            _upgrade_layout_prompt(data)
             new = Settings.model_validate(data)
             self._write(new)
             self._settings = new
