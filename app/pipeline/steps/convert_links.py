@@ -1,20 +1,19 @@
 from ...integrations.convert import convert_one
 from ..context import LinkLine, Step
-from ..text import extract_links, split_main_filler
+from ..text import extract_links
 
 
 class ConvertLinks(Step):
-    """提取正文链接，分成主品 / 凑单两组，逐个转成自己的推广链接。"""
+    """提取正文链接（按原文顺序，店铺首页链接不要），逐个转成自己的推广链接。
+    链接是什么商品、放在哪里，由后面的排版决定，这里不分主品 / 凑单。"""
 
     name = "convert_links"
 
     async def run(self, ctx, svc):
-        s, raw = ctx.settings, ctx.item.text
-        found = extract_links(raw)
-        main, filler, marker_pos = split_main_filler(raw, found)
-        max_links = max(1, s.max_links_per_post or 3)
+        s = ctx.settings
+        found = [u for u, is_shop in extract_links(ctx.item.text) if not is_shop]
         ctx.link_count = len(found)
-        ctx.main_links = [LinkLine(u, await convert_one(svc.http, s, u)) for u in main[:max_links]]
-        ctx.filler_links = [LinkLine(u, await convert_one(svc.http, s, u)) for u in filler[:max_links]]
-        ctx.prose_raw = raw[:marker_pos] if marker_pos is not None else raw
+        max_links = max(1, s.max_links_per_post or 5)
+        for u in found[:max_links]:
+            ctx.links[u] = LinkLine(u, await convert_one(svc.http, s, u))
         return None

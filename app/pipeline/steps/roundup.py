@@ -9,7 +9,7 @@ class Roundup(Step):
 
     async def run(self, ctx, svc):
         s = ctx.settings
-        has_product = any(l.conv.is_item for l in ctx.main_links + ctx.filler_links)
+        has_product = any(l.conv.is_item for l in ctx.links.values())
         ctx.is_roundup = ctx.link_count >= (s.roundup_min_links or 3) and not has_product
         if ctx.is_roundup and not s.enable_roundup:
             return Skip(f"{ctx.item.ref} 是合集帖且合集开关关闭，跳过", code="roundup")

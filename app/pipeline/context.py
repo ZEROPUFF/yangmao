@@ -56,14 +56,13 @@ class PostContext:
     # AIReview
     review_reason: str = ""
     # ConvertLinks
-    link_count: int = 0
-    main_links: list[LinkLine] = field(default_factory=list)
-    filler_links: list[LinkLine] = field(default_factory=list)
-    prose_raw: str = ""          # 用来生成正文的原文部分（凑单标记之前）
+    link_count: int = 0                                         # 正文里的链接数（不含店铺链接）
+    links: dict[str, LinkLine] = field(default_factory=dict)    # 要发的链接：原链接 → 转链结果，按原文顺序
     # Roundup
     is_roundup: bool = False
-    # Layout
-    prose: str = ""
+    # Layout：AI 排好的正文（链接和口令是〔链接1〕〔口令1〕这样的占位符）；None 表示用程序排版
+    ai_body: str | None = None
+    ai_tokens: dict[str, tuple[str, str]] = field(default_factory=dict)  # 占位符 → ("url"|"tkl", 原文)
     # Render
     text: str = ""
     images: list[str] = field(default_factory=list)

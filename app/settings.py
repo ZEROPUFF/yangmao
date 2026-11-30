@@ -72,12 +72,26 @@ DEFAULT_REVIEW_PROMPT = (
     "不转发：提问求助、吐槽闲聊、晒单、经验讨论、广告引流、明显已结束的活动、看不懂在说什么的内容。"
 )
 
-DEFAULT_LAYOUT_PROMPT = (
+# v3.1 之前的排版提示词（不支持占位符），配置里还是这段的会自动换成新的
+LEGACY_LAYOUT_PROMPT = (
     "你是QQ群线报排版助手。把给定的线报正文整理成干净易读的群消息正文："
     "保留所有价格、优惠力度、规格、领取步骤等关键信息，数字和金额一字不改；"
     "删掉重复出现的标题、口水话、乱码和无意义符号；"
     "不要添加原文没有的信息，不要输出链接、不要输出口令、不要用Markdown；"
     "控制在150字以内，可自然分行。"
+)
+
+DEFAULT_LAYOUT_PROMPT = (
+    "你是QQ群线报排版助手。把线报原文整理成清楚易读的群消息正文。"
+    "原文里的链接和口令已经换成〔链接1〕〔口令1〕这样的占位符。要求：\n"
+    "1. 保留价格、优惠力度、规格、领券和下单步骤，数字和金额一字不改，不要自己计算或换算；\n"
+    "2. 每个〔链接N〕单独占一行，放在它对应的说明下面，例如「领券：」下一行放领券链接，「下单：」下一行放下单链接；"
+    "〔口令N〕原样放在句子里；\n"
+    "3. 原文有好几个商品时，按商品分段，每段先写商品名和价格，再放它的链接，不要把后面的商品当成凑单；"
+    "只有原文写了「凑单」的才是凑单；\n"
+    "4. 和这次优惠无关的占位符（例如店铺首页）可以去掉，其余的原样保留；不能编造原文没有的占位符；\n"
+    "5. 删掉和标题重复的话、口水话、表情和乱码，不要添加原文没有的信息；\n"
+    "6. 不要写标题，不要输出网址，不要用Markdown，文字部分控制在200字以内。"
 )
 
 
@@ -199,7 +213,7 @@ class Settings(_Model):
     enable_image: bool = True
     enable_roundup: bool = True
     roundup_min_links: int = 3
-    max_links_per_post: int = 3
+    max_links_per_post: int = 5   # 每条线报最多转链、发送几个链接（按原文顺序，店铺链接不算）
     min_prose_chars: int = 12
     tb_link_mode: str = "tpwd"
     max_images_per_post: int = 3
@@ -253,6 +267,11 @@ def _migrate(raw):
                 "model": legacy_ai.get("ai_model") or DEFAULT_LAYOUT_PROFILE["model"],
                 "api_key": legacy_ai.get("ai_api_key") or "",
             }}
+    # 排版提示词还是旧默认值的，换成支持占位符的新默认值（自己改过的不动）
+    layout = raw.get("ai_layout")
+    if isinstance(layout, dict) and layout.get("prompt") == LEGACY_LAYOUT_PROMPT:
+        layout["prompt"] = DEFAULT_LAYOUT_PROMPT
+        changed = True
     return raw, changed
 
 

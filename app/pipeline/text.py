@@ -4,8 +4,11 @@ import re
 
 URL_RE = re.compile(r"https?://[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+")
 TKL_TEXT_RE = re.compile(r"(?:￥|¥|\$)[A-Za-z0-9]{6,}(?:￥|¥|\$)|！[A-Za-z0-9]{8,}！")
-FILLER_MARK_RE = re.compile(r"(?:凑单推荐|推荐凑单|凑单商品|凑单)\s*[:：]")
 ACTION_MARKERS = ("#小程序", "小程序：", "小程序/", "wxaurl")
+URL_TAIL_JUNK = ".,;:!?)*"  # 「-」不去：有的短链本身以 - 结尾
+
+# 链接前面紧挨着「店铺：」的是店铺首页，不是这次的优惠，不发
+SHOP_LABEL_RE = re.compile(r"(?:店铺链接|店铺首页|店铺|进店)\s*[:：]\s*$")
 
 
 def has_actionable(raw):
@@ -22,49 +25,82 @@ def meaningful_chars(raw):
     return len(re.sub(r"[^\w\u4e00-\u9fff]+", "", URL_RE.sub("", raw or "")))
 
 
+def _split_urls(match_text):
+    """一个匹配里可能粘着好几个链接（…abchttps://…），拆开；去掉每个链接尾巴上的标点。
+    返回 [(片段, 是否链接)]，片段按原顺序拼起来等于原文。"""
+    out = []
+    pieces = re.split(r"(?=https?://)", match_text)
+    for piece in pieces:
+        if not piece:
+            continue
+        core = piece.rstrip(URL_TAIL_JUNK)
+        if core.startswith("http") and len(core) > len("https://"):
+            out.append((core, True))
+            if core != piece:
+                out.append((piece[len(core):], False))
+        else:
+            out.append((piece, False))
+    return out
+
+
+def segment(raw):
+    """把正文按顺序切成片段：("text", 文字) / ("url", 链接) / ("tkl", 原文里的口令)。"""
+    raw = raw or ""
+    pattern = re.compile(f"(?P<url>{URL_RE.pattern})|(?P<tkl>{TKL_TEXT_RE.pattern})")
+    parts, last = [], 0
+    for m in pattern.finditer(raw):
+        if m.start() > last:
+            parts.append(("text", raw[last:m.start()]))
+        if m.group("url"):
+            for piece, is_url in _split_urls(m.group("url")):
+                parts.append(("url" if is_url else "text", piece))
+        else:
+            parts.append(("tkl", m.group(0)))
+        last = m.end()
+    if last < len(raw):
+        parts.append(("text", raw[last:]))
+    return parts
+
+
 def extract_links(raw):
-    """按出现顺序提取去重后的链接，返回 [(url, 在原文中的位置)]。"""
+    """按出现顺序提取去重后的链接，返回 [(链接, 是否店铺链接)]。"""
+    parts = segment(raw)
     found, seen = [], set()
-    for m in URL_RE.finditer(raw or ""):
-        u = m.group(0).rstrip(".,;:!?)")
-        if u not in seen:
-            seen.add(u)
-            found.append((u, m.start()))
+    for i, (kind, value) in enumerate(parts):
+        if kind != "url" or value in seen:
+            continue
+        seen.add(value)
+        prev = parts[i - 1][1] if i and parts[i - 1][0] == "text" else ""
+        found.append((value, bool(SHOP_LABEL_RE.search(prev[-12:]))))
     return found
 
 
-def split_main_filler(raw, found):
-    """把链接分成主品和凑单两组。
-    原文有「凑单推荐：」标记就按标记分；没有标记时第一条是主品、其余算凑单。
-    返回 (主品链接, 凑单链接, 标记位置或 None)。"""
-    marker = FILLER_MARK_RE.search(raw or "")
-    main, filler = [], []
-    for i, (u, pos) in enumerate(found):
-        if (marker and pos > marker.start()) or (not marker and i > 0):
-            filler.append(u)
-        else:
-            main.append(u)
-    return main, filler, (marker.start() if marker else None)
+def tidy(text):
+    """折叠空白、去掉链接删掉后留在行首行尾的零碎标点。"""
+    text = " ".join((text or "").split())
+    text = re.sub(r"\s+([,，;；。:：)）])", r"\1", text)
+    return text.strip(" ,，;；、·…—-~")
 
 
-def clean_prose(raw, title):
-    """正文清洗：去掉链接、去掉与标题重复的部分、折叠空白、整段截断不切链接。"""
-    text = URL_RE.sub("", raw or "")
-    text = " ".join(text.split())
-    if title and title in text:
-        text = text.replace(title, "", 1).strip(" ，。·:：")
-    text = text.strip(" 、。，·…—-~")
-    if len(text) > 140:
-        cut = text[:140]
-        for sep in ("。", "，", "、", " "):
-            idx = cut.rfind(sep)
-            if idx > 80:
-                cut = cut[:idx]
-                break
-        text = cut.rstrip(" ，。")
+def cut(text, limit):
+    """超过 limit 字时在句读处截断，不硬切半句。"""
+    if len(text) <= limit:
+        return text
+    head = text[:limit]
+    for sep in ("。", "！", "，", "、", " "):
+        idx = head.rfind(sep)
+        if idx > limit * 0.6:
+            return head[:idx].rstrip(" ，,。")
+    return head.rstrip(" ，,。")
+
+
+def drop_title_echo(text, title):
+    """正文开头把标题又写了一遍的，去掉。"""
+    if title and title in text[: len(title) + 10]:
+        text = text.replace(title, "", 1)
     return text
 
 
 def strip_order_tail(prose):
     """去掉正文结尾孤零零的「下单：」。"""
-    return re.sub(r"下单\s*[:：]?\s*$", "", prose).rstrip("：:，, ")
+    return re.sub(r"(?:下单|去购买)\s*[:：]?\s*$", "", prose).rstrip("：:，, ")

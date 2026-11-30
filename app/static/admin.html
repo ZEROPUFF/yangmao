@@ -1258,7 +1258,7 @@
 
             <div class="card">
               <div class="card-h">
-                <h2>AI 排版<span class="sub">把正文整理得更干净；链接和口令始终由程序拼接，AI 碰不到</span></h2>
+                <h2>AI 排版<span class="sub">原文全文交给 AI 整理、分商品排版；链接和口令换成占位符，最后由程序放回去，AI 改不了</span></h2>
                 <label class="sw"><input type="checkbox" v-model="ui.enable_ai_layout"><span class="tr"></span><span
                     class="t">{{ ui.enable_ai_layout ? '已开启' : '已关闭' }}</span></label>
               </div>
@@ -1271,8 +1271,9 @@
                 <div class="field" style="margin-top:12px">
                   <div class="row" style="justify-content:space-between"><label>排版要求</label><button class="icon-btn"
                       @click="ui.ai_layout.prompt = defaults.layout_prompt">恢复默认</button></div>
-                  <textarea v-model="ui.ai_layout.prompt" rows="4"></textarea>
-                  <div class="hint">AI 排版失败或结果里带了链接、口令时，会自动退回普通排版</div>
+                  <textarea v-model="ui.ai_layout.prompt" rows="8"></textarea>
+                  <div class="hint">AI
+                    看到的原文里，链接是〔链接1〕、口令是〔口令1〕，要求里请保留这个说法。结果里出现网址、口令、原文没有的数字、编造的占位符，或者把链接全删了，都不采用，退回按原文顺序排版。</div>
                 </div>
               </div>
             </div>
@@ -1434,7 +1435,7 @@
                 <div class="opt">
                   <div>
                     <div class="o-t">每条最多保留链接数</div>
-                    <div class="o-d">主商品和凑单推荐各自计算</div>
+                    <div class="o-d">按原文顺序取前几个转链发送，店铺首页链接不算。一帖写了好几个商品时要调大</div>
                   </div>
                   <div class="o-c"><input type="number" min="1" v-model.number="ui.max_links_per_post"><span
                       class="hint">个</span></div>
