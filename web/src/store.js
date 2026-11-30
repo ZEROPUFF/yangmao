@@ -1,5 +1,6 @@
 // 全页面共用的状态：配置（正在编辑的那份）、运行状态、提示。各页面直接 import 使用。
 import { computed, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from './lib/api.js'
 import { fromUI, toUI } from './lib/settings.js'
 
@@ -8,6 +9,7 @@ export const defaults = reactive({
   review_prompt: '', layout_prompt: '', normalize_map: {}, obfuscate_map: {}, noise_patterns: [],
   aff_params: [], aff_url_patterns: [], aff_text_patterns: [],
 })
+export const ruleIndex = ref(0)             // 规则页当前选中第几条（按位置记，保存后各条的 _id 会重新生成）
 export const warnings = ref([])             // 后端给的配置提醒
 export const saveErrors = ref([])
 export const saving = ref(false)
@@ -21,12 +23,27 @@ const baseline = ref('')
 export const dirty = computed(() => !!ui.value && JSON.stringify(fromUI(ui.value)) !== baseline.value)
 
 // ---- 提示 ----
-export const toastMsg = ref('')
-let toastTimer = null
-export function toast(msg) {
-  toastMsg.value = msg
-  clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => { toastMsg.value = '' }, 2400)
+// type 不传时按文字猜：带「失败、没填、重复…」的用警告色，其余用成功色
+export function toast(msg, type) {
+  type = type || (/失败|错误|出错|不能|没填|重复|先填|连不上/.test(msg) ? 'warning' : 'success')
+  ElMessage({ message: msg, type, grouping: true, duration: type === 'warning' ? 4000 : 2400 })
+}
+
+// ---- 确认框（代替浏览器的 confirm）----
+// 用法：if (!(await ask({ title: '删除规则', message: '…', okText: '删除', danger: true }))) return
+export async function ask({ title = '确认', message = '', okText = '确定', danger = false } = {}) {
+  try {
+    await ElMessageBox.confirm(message, title, {
+      confirmButtonText: okText,
+      cancelButtonText: '取消',
+      type: danger ? 'warning' : 'info',
+      confirmButtonType: danger ? 'danger' : 'primary',
+      autofocus: true,
+    })
+    return true
+  } catch {
+    return false // 点了取消、✕ 或按了 Esc
+  }
 }
 
 // ---- 配置 ----
@@ -46,7 +63,8 @@ export async function loadSettings() {
   return true
 }
 
-export function resetUI() {
+export async function resetUI() {
+  if (!(await ask({ title: '撤销修改', message: '所有页面上还没保存的修改都会丢掉，恢复成上次保存的样子。', okText: '撤销', danger: true }))) return
   apply(saved, warnings.value)
   toast('已撤销修改')
 }
@@ -61,9 +79,7 @@ export async function save() {
   const { status, data } = await api('PUT', '/api/settings', { settings: fromUI(ui.value) })
   saving.value = false
   if (status === 200 && data.ok) {
-    const open = new Set(ui.value.rules.filter(r => r._open).map(r => r.name))
     apply(data.settings, data.warnings)
-    ui.value.rules.forEach(r => { r._open = open.has(r.name) })
     toast('已保存，立即生效')
     loadStatus()
   } else {
@@ -97,6 +113,7 @@ export function profileUsage(name) {
   const u = []
   if (ui.value.ai_review.profile === name) u.push('审核默认')
   if (ui.value.ai_layout.profile === name) u.push('排版')
+  if (ui.value.ai_layout.fallback_profile === name) u.push('排版兜底')
   ui.value.rules.forEach(r => { if (r.ai_review.profile === name) u.push('规则「' + r.name + '」') })
   return u
 }

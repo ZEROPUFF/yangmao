@@ -1,9 +1,10 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
+import { Promotion, Refresh } from '@element-plus/icons-vue'
 import Card from '@/components/Card.vue'
 import PageHead from '@/components/PageHead.vue'
 import { api } from '@/lib/api.js'
-import { ago, codeCls, duration, fmtTime, shortReason } from '@/lib/format.js'
+import { ago, codeType, duration, fmtTime, shortReason } from '@/lib/format.js'
 import { label, loadStatus, st, toast, warnings } from '@/store.js'
 
 const n = (...codes) => codes.reduce((a, c) => a + ((st.counters || {})[c] || 0), 0)
@@ -23,8 +24,7 @@ const flow = computed(() => [
   { id: 'problem', label: '发送失败/未捕获群', n: n(...GROUPS.problem), cls: n(...GROUPS.problem) ? 'bad' : '' },
 ])
 const recFilters = [
-  { id: 'all', label: '全部' }, { id: 'sent', label: '已发送' }, { id: 'ai', label: 'AI 拒绝' },
-  { id: 'duplicate', label: '重复' }, { id: 'filtered', label: '内容过滤' }, { id: 'problem', label: '异常' },
+  ['all', '全部'], ['sent', '已发送'], ['ai', 'AI 拒绝'], ['duplicate', '重复'], ['filtered', '内容过滤'], ['problem', '异常'],
 ]
 const recFilter = ref('all')
 const filtered = computed(() => {
@@ -42,6 +42,7 @@ async function pollNow() {
   setTimeout(async () => { await loadStatus(); polling.value = false }, 4000)
 }
 
+const pushOpen = ref(false)
 const testText = ref('线报小助手在线')
 const pushing = ref(false)
 async function testPush() {
@@ -49,22 +50,23 @@ async function testPush() {
   pushing.value = true
   const { data } = await api('POST', '/api/test-push', { text: testText.value })
   pushing.value = false
-  toast(data.ok ? '已发送到群里' : '发送失败：' + (data.error || ''))
+  if (data.ok) { toast('已发送到群里'); pushOpen.value = false }
+  else toast('发送失败：' + (data.error || ''))
 }
 </script>
 
 <template>
-  <section>
+  <section class="page">
     <PageHead title="概览" desc="启动以来的处理情况，数据只在内存里，重启后清零">
-      <button class="btn ghost" @click="loadStatus">刷新</button>
-      <button class="btn" @click="pollNow" :disabled="polling">{{ polling ? '拉取中…' : '立即拉取一轮' }}</button>
+      <el-button :icon="Refresh" @click="loadStatus">刷新</el-button>
+      <el-button :icon="Promotion" @click="pushOpen = true">测试推送</el-button>
+      <el-button type="primary" @click="pollNow" :loading="polling">立即拉取一轮</el-button>
     </PageHead>
 
-    <div class="alert warn" v-if="warnings.length">
-      <b>配置提醒</b>
-      <ul><li v-for="w in warnings" :key="w">{{ w }}</li></ul>
-    </div>
-    <div class="alert bad" v-if="st.last_error"><b>最近一次拉取出错：</b>{{ st.last_error }}</div>
+    <el-alert v-if="warnings.length" type="warning" :closable="false" show-icon title="配置提醒" style="margin-bottom:12px;flex:none">
+      <ul style="margin:2px 0 0;padding-left:18px"><li v-for="w in warnings" :key="w">{{ w }}</li></ul>
+    </el-alert>
+    <el-alert v-if="st.last_error" type="error" :closable="false" show-icon :title="'最近一次拉取出错：' + st.last_error" style="margin-bottom:12px;flex:none" />
 
     <div class="stats">
       <div class="stat">
@@ -89,7 +91,7 @@ async function testPush() {
       </div>
     </div>
 
-    <Card title="处理流程" sub="每条新线报依次经过下面这些环节，点数字查看对应的记录">
+    <Card title="处理流程" sub="每条新线报依次经过下面这些环节，点数字查看对应的记录；「未命中规则」的只计数，不进记录列表">
       <div class="flow">
         <template v-for="(f, i) in flow" :key="f.label">
           <div class="ar" v-if="i">›</div>
@@ -99,21 +101,20 @@ async function testPush() {
           </div>
         </template>
       </div>
-      <div class="hint" style="margin-top:8px">「未命中规则」的线报不进入下面的记录列表（数量太多），只计数。</div>
     </Card>
 
-    <Card :title="'最近处理记录'" :sub="filtered.length + ' 条'" no-body>
+    <Card title="最近处理记录" :sub="filtered.length + ' 条，点一条看发出的消息'" no-body fill>
       <template #actions>
-        <div class="chips">
-          <button v-for="f in recFilters" :key="f.id" class="chip" :class="{ on: recFilter === f.id }" @click="recFilter = f.id">{{ f.label }}</button>
-        </div>
+        <el-radio-group v-model="recFilter" size="small">
+          <el-radio-button v-for="[id, name] in recFilters" :key="id" :value="id">{{ name }}</el-radio-button>
+        </el-radio-group>
       </template>
-      <div v-if="!filtered.length" class="empty">暂无记录</div>
-      <div class="rec" v-for="r in filtered.slice(0, 80)" :key="key(r)" @click="open[key(r)] = !open[key(r)]">
+      <el-empty v-if="!filtered.length" description="暂无记录" :image-size="60" />
+      <div class="rec" v-for="r in filtered.slice(0, 120)" :key="key(r)" @click="open[key(r)] = !open[key(r)]">
         <div class="top">
-          <span class="tag" :class="codeCls(r.code)">{{ label(r.code) }}</span>
-          <span class="tag acc" v-if="r.rule">{{ r.rule }}</span>
-          <span class="tag" v-if="r.category">{{ r.category }}</span>
+          <el-tag size="small" :type="codeType(r.code)">{{ label(r.code) }}</el-tag>
+          <el-tag size="small" v-if="r.rule">{{ r.rule }}</el-tag>
+          <el-tag size="small" type="info" v-if="r.category">{{ r.category }}</el-tag>
           <span class="ti">{{ r.title }}</span>
           <span class="tm">{{ ago(r.at, st.now) }}</span>
         </div>
@@ -127,11 +128,13 @@ async function testPush() {
       </div>
     </Card>
 
-    <Card title="测试推送" sub="直接给群里发一条文字，会做发出前的文字替换">
-      <div class="row">
-        <input type="text" class="grow" v-model="testText" @keyup.enter="testPush">
-        <button class="btn ghost" @click="testPush" :disabled="pushing">发送</button>
-      </div>
-    </Card>
+    <el-dialog v-model="pushOpen" title="测试推送" width="460px">
+      <p class="hint" style="margin-top:0">直接给群里发一条文字，会做发出前的文字替换。</p>
+      <el-input v-model="testText" @keyup.enter="testPush" />
+      <template #footer>
+        <el-button @click="pushOpen = false">取消</el-button>
+        <el-button type="primary" @click="testPush" :loading="pushing">发送到群里</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>

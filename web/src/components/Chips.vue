@@ -12,7 +12,7 @@ function toggle(v) {
 
 <template>
   <div class="chips">
-    <button v-for="c in options" :key="c" type="button" class="chip"
-      :class="{ on: model.includes(c), bad: danger && model.includes(c) }" @click="toggle(c)">{{ c }}</button>
+    <el-check-tag v-for="c in options" :key="c" :checked="model.includes(c)" :type="danger ? 'danger' : 'primary'"
+      @change="toggle(c)">{{ c }}</el-check-tag>
   </div>
 </template>

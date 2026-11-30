@@ -1,5 +1,7 @@
 <!-- 一套 AI 接口的编辑 + 测试连接。直接修改传进来的 profile（store 里 ui._profiles 的一项） -->
 <script setup>
+import { Delete } from '@element-plus/icons-vue'
+import Num from '@/components/Num.vue'
 import { api } from '@/lib/api.js'
 import { profileUsage } from '@/store.js'
 
@@ -18,39 +20,39 @@ async function test() {
 </script>
 
 <template>
-  <div>
-    <div class="row between" style="margin-bottom:10px">
+  <div class="prof">
+    <div class="prof-h">
       <div class="row">
         <b>{{ p.name || '（未命名）' }}</b>
-        <span class="tag acc" v-for="u in profileUsage(p.name)" :key="u">{{ u }}</span>
+        <el-tag v-for="u in profileUsage(p.name)" :key="u" size="small">{{ u }}</el-tag>
+        <el-tag v-if="!profileUsage(p.name).length" size="small" type="info">没被使用</el-tag>
       </div>
       <div class="row">
-        <button class="btn ghost sm" @click="test" :disabled="p._busy">{{ p._busy ? '测试中…' : '测试连接' }}</button>
-        <button class="btn danger sm" @click="$emit('remove')">删除</button>
+        <el-button size="small" @click="test" :loading="p._busy">测试连接</el-button>
+        <el-button size="small" type="danger" plain :icon="Delete" @click="$emit('remove')">删除</el-button>
       </div>
     </div>
-    <div class="grid">
-      <div class="field">
-        <label>名称</label>
-        <input type="text" v-model="p.name">
-        <div class="hint warn" v-if="p.name !== p._key_from && p._key_from && profileUsage(p._key_from).length">改名后，引用旧名字的地方也要改</div>
+    <el-form label-position="top">
+      <div class="grid prof-grid">
+        <el-form-item label="名称">
+          <el-input v-model="p.name" />
+          <div class="hint warn" v-if="p.name !== p._key_from && p._key_from && profileUsage(p._key_from).length">改名后，引用旧名字的地方也要改</div>
+        </el-form-item>
+        <el-form-item label="接口地址"><el-input v-model="p.base_url" placeholder="https://…/v1" /></el-form-item>
+        <el-form-item label="模型"><el-input v-model="p.model" /></el-form-item>
+        <el-form-item label="API Key">
+          <el-input type="password" show-password v-model="p.api_key" :placeholder="p.api_key_set ? '已设置（留空不修改）' : '粘贴 Key'" autocomplete="new-password" />
+        </el-form-item>
+        <el-form-item label="超时（秒） / 温度">
+          <div class="row" style="flex-wrap:nowrap;gap:6px;width:100%">
+            <Num v-model="p.timeout" :min="3" width="50%" />
+            <Num v-model="p.temperature" :min="0" :max="2" :step="0.1" width="50%" />
+          </div>
+        </el-form-item>
       </div>
-      <div class="field"><label>接口地址</label><input type="text" v-model="p.base_url" placeholder="https://…/v1"></div>
-      <div class="field"><label>模型</label><input type="text" v-model="p.model"></div>
-      <div class="field">
-        <label>API Key</label>
-        <input type="password" v-model="p.api_key" :placeholder="p.api_key_set ? '已设置（留空不修改）' : '粘贴 Key'" autocomplete="new-password">
-      </div>
-      <div class="field"><label>超时（秒）</label><input type="number" min="3" v-model.number="p.timeout"></div>
-      <div class="field">
-        <label>温度</label>
-        <input type="number" min="0" max="2" step="0.1" v-model.number="p.temperature">
-        <div class="hint">审核固定用 0，这里只影响排版</div>
-      </div>
-    </div>
-    <div v-if="p._test" class="alert tight" :class="p._test.ok ? 'info' : 'bad'">
-      <span v-if="p._test.ok">连接正常，用时 {{ p._test.seconds }} 秒，回复：{{ p._test.reply }}</span>
-      <span v-else>连接失败<span v-if="p._test.seconds">（{{ p._test.seconds }} 秒）</span>：{{ p._test.error }}</span>
-    </div>
+    </el-form>
+    <el-alert v-if="p._test" :type="p._test.ok ? 'success' : 'error'" :closable="false" style="margin-top:-6px"
+      :title="p._test.ok ? '连接正常，用时 ' + p._test.seconds + ' 秒，回复：' + p._test.reply
+        : '连接失败' + (p._test.seconds ? '（' + p._test.seconds + ' 秒）' : '') + '：' + p._test.error" />
   </div>
 </template>

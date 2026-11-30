@@ -25,4 +25,7 @@ export const codeCls = (c) =>
     : ['ai_reject', 'duplicate'].includes(c) ? 'warn'
       : ['no_target', 'send_failed', 'ai_error'].includes(c) ? 'bad' : ''
 
+// 处理结果 → Element Plus 标签颜色
+export const codeType = (c) => ({ ok: 'success', warn: 'warning', bad: 'danger' })[codeCls(c)] || 'info'
+
 export const randomKey = () => 'xbk-' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6)

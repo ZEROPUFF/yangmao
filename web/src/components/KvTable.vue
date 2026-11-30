@@ -1,5 +1,6 @@
-<!-- 「原文 → 替换成」的行编辑表。v-model 是 [{k, v, _id}] -->
+<!-- 「原文 → 替换成」的行编辑表。v-model 是 [{k, v, _id}]。表格在自己的区域里滚动 -->
 <script setup>
+import { Close, Plus } from '@element-plus/icons-vue'
 import { mapRows, uid } from '@/lib/settings.js'
 
 const props = defineProps({ keyHint: String, valueHint: String, defaults: Object })
@@ -9,22 +10,23 @@ const reset = () => { rows.value = mapRows(props.defaults) }
 </script>
 
 <template>
-  <div>
-    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+  <div class="kv">
+    <div class="kv-h">
       <slot name="title" />
-      <span class="row">
-        <button class="icon-btn" v-if="defaults" @click="reset">恢复默认</button>
-        <button class="icon-btn" @click="add">＋ 加一行</button>
+      <span>
+        <el-button link type="primary" v-if="defaults" @click="reset">恢复默认</el-button>
+        <el-button link type="primary" :icon="Plus" @click="add">加一行</el-button>
       </span>
     </div>
-    <div class="hint" style="margin-bottom:8px" v-if="$slots.hint"><slot name="hint" /></div>
-    <table class="kv-table">
-      <tr v-for="(row, i) in rows" :key="row._id">
-        <td><input type="text" v-model="row.k" :placeholder="keyHint"></td>
-        <td style="width:20px;color:var(--faint)">→</td>
-        <td><input type="text" v-model="row.v" :placeholder="valueHint"></td>
-        <td><button class="icon-btn" @click="rows.splice(i, 1)">✕</button></td>
-      </tr>
-    </table>
+    <div class="hint" v-if="$slots.hint"><slot name="hint" /></div>
+    <div class="kv-rows">
+      <div class="kv-row" v-for="(row, i) in rows" :key="row._id">
+        <el-input v-model="row.k" :placeholder="keyHint" />
+        <span class="arrow">→</span>
+        <el-input v-model="row.v" :placeholder="valueHint" />
+        <el-button link :icon="Close" title="删除这一行" @click="rows.splice(i, 1)" />
+      </div>
+      <div class="empty" v-if="!rows.length">没有替换规则</div>
+    </div>
   </div>
 </template>
