@@ -1,0 +1,7 @@
+# 单个项目，不是 monorepo。这个文件只用来放 pnpm 设置。
+packages:
+  - .
+
+# 允许 esbuild 运行安装脚本（下载对应平台的二进制，vite 打包要用）
+allowBuilds:
+  esbuild: true

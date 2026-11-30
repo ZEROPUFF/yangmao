@@ -44,7 +44,7 @@ async def index():
             return HTMLResponse(f.read(), headers={"Cache-Control": "no-cache"})
     except OSError:
         return HTMLResponse(
-            "<h1>管理台页面还没打包</h1><p>在 web 目录运行 <code>npm install</code> 和 <code>npm run build</code>，"
+            "<h1>管理台页面还没打包</h1><p>在 web 目录运行 <code>pnpm install</code> 和 <code>pnpm build</code>，"
             f"会生成 {ADMIN_DIST_DIR}。</p>", status_code=500)
 
 

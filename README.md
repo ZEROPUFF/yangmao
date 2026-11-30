@@ -95,14 +95,16 @@ web/                    管理台源码（Vite + Vue 3 单文件组件）
 
 ### 改管理台页面
 
-只有改 `web/` 里的页面才需要 Node（运行程序不需要）。PowerShell 里 `npm` 可能被执行策略拦住，用 `npm.cmd`：
+只有改 `web/` 里的页面才需要 Node 和 pnpm（运行程序不需要）。PowerShell 里 `pnpm` 可能被执行策略拦住，用 `pnpm.cmd`：
 
 ```powershell
 cd web
-npm.cmd install        # 第一次
-npm.cmd run dev        # 开发：打开它打印的地址，接口自动转到 127.0.0.1:18080，需要程序在跑
-npm.cmd run build      # 改完构建到 app/static/dist/，连同 dist 一起提交
+pnpm.cmd install       # 第一次
+pnpm.cmd dev           # 开发：打开它打印的地址，接口自动转到 127.0.0.1:18080，需要程序在跑
+pnpm.cmd build         # 改完构建到 app/static/dist/，连同 dist 一起提交
 ```
+
+pnpm 的版本写在 `package.json` 的 `packageManager` 里；`pnpm-workspace.yaml` 里的 `allowBuilds` 允许 esbuild 跑安装脚本，删了会装不上。
 
 构建后刷新管理台就是新页面，不用重启程序。
 

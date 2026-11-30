@@ -3,7 +3,8 @@
   "private": true,
   "version": "3.2.0",
   "type": "module",
-  "description": "线报小助手管理台前端。npm run build 输出到 ../app/static/dist，由 FastAPI 提供。",
+  "description": "线报小助手管理台前端。pnpm build 输出到 ../app/static/dist，由 FastAPI 提供。",
+  "packageManager": "pnpm@12.21.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
