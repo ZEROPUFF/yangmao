@@ -21,7 +21,8 @@ from ..pipeline.context import OUTCOME_LABELS
 from ..pipeline.replace import obfuscate
 from ..pipeline.steps import AIReview, MatchRules, Normalize, QualityGate
 from ..settings import (
-    DEFAULT_LAYOUT_PROMPT, DEFAULT_NORMALIZE_MAP, DEFAULT_OBFUSCATE_MAP, DEFAULT_REVIEW_PROMPT, AIProfile, Settings,
+    DEFAULT_LAYOUT_PROMPT, DEFAULT_NOISE_PATTERNS, DEFAULT_NORMALIZE_MAP, DEFAULT_OBFUSCATE_MAP, DEFAULT_REVIEW_PROMPT,
+    AIProfile, Settings,
 )
 from ..sources.base import Item
 from .util import get_svc, read_body
@@ -142,6 +143,7 @@ async def get_settings(request: Request):
             "layout_prompt": DEFAULT_LAYOUT_PROMPT,
             "normalize_map": DEFAULT_NORMALIZE_MAP,
             "obfuscate_map": DEFAULT_OBFUSCATE_MAP,
+            "noise_patterns": DEFAULT_NOISE_PATTERNS,
         },
     }
 

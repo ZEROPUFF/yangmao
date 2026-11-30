@@ -42,6 +42,23 @@ def apply_map(text, mapping):
     return "".join(out)
 
 
+_noise_cache = {}
+
+
+def strip_noise(settings, text):
+    """删掉正文里的套话（config.json 的 noise_filter.patterns），删完把多出来的空白收一收。"""
+    cfg = settings.noise_filter
+    if not text or not cfg.enabled or not cfg.patterns:
+        return text
+    key = tuple(cfg.patterns)
+    pat = _noise_cache.get(key)
+    if pat is None:
+        pat = re.compile("|".join(f"(?:{p})" for p in cfg.patterns), re.S)
+        _noise_cache[key] = pat
+    out = pat.sub(" ", text)
+    return re.sub(r"[ \t]{2,}", " ", out).strip() if out != text else text
+
+
 def normalize(settings, text):
     cfg = settings.text_replace
     return apply_map(text, cfg.normalize_map) if cfg.normalize else text

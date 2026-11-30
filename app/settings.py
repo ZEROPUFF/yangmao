@@ -8,11 +8,12 @@
 
 import json
 import os
+import re
 import shutil
 import threading
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from .log import log
 from .paths import CONFIG_PATH
@@ -117,6 +118,38 @@ class DedupeConfig(_Model):
     min_chars: int = 4            # 较短的标题不到这么多字时，只有完全相同才算重复
 
 
+# 原帖正文里线报酷 / 原论坛自动加的套话（正则），收进来时删掉。链接本身不在这些片段里，不受影响
+DEFAULT_NOISE_PATTERNS = [
+    # 赚客吧版规
+    r"1\.\s*特别提醒[，,].{0,60}?赚品交换区[;；]?\s*(?:2\.\s*严禁发布.{0,40}?帖子[;；]?\s*)?(?:3\.\s*严禁发布.{0,40}?帖子[;；]?)?",
+    # 线报酷识别图片里的二维码 / 条码后加的提示；后面跟的纯数字是商品条码，没用
+    r"智能AI助手为您解析出二维码链接[:：]?\s*(?:\d{8,14}(?!\d))?",
+    r"智能AI助手提醒您[:：]?\s*已帮您把京东ID转成链接[:：]?",
+    # 微博转发时带的关联时间
+    r"关联内容\(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\)",
+]
+
+
+class NoiseFilterConfig(_Model):
+    enabled: bool = True
+    patterns: list[str] = Field(default_factory=lambda: list(DEFAULT_NOISE_PATTERNS))
+
+    @field_validator("patterns")
+    @classmethod
+    def _check_patterns(cls, v):
+        out = []
+        for i, p in enumerate(v):
+            p = str(p).strip()
+            if not p:
+                continue
+            try:
+                re.compile(p)
+            except re.error as e:
+                raise ValueError(f"第 {i + 1} 条不是合法的正则表达式：{e}") from e
+            out.append(p)
+        return out
+
+
 class TextReplaceConfig(_Model):
     normalize: bool = True
     normalize_map: dict[str, str] = Field(default_factory=lambda: dict(DEFAULT_NORMALIZE_MAP))
@@ -177,6 +210,8 @@ class Settings(_Model):
     ai_review: AIReviewConfig = Field(default_factory=AIReviewConfig)
     enable_ai_layout: bool = False
     ai_layout: AILayoutConfig = Field(default_factory=AILayoutConfig)
+    # 正文清理（删掉版规、自动提示这类套话）
+    noise_filter: NoiseFilterConfig = Field(default_factory=NoiseFilterConfig)
     # 文字替换（变体还原 / 发出前替换）
     text_replace: TextReplaceConfig = Field(default_factory=TextReplaceConfig)
     # 去重

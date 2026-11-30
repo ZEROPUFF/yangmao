@@ -1468,6 +1468,24 @@
 
             <div class="card">
               <div class="card-h">
+                <h2>正文清理<span class="sub">删掉原帖正文里的版规、自动提示这类套话，规则匹配、AI 审核和发出的消息都看不到它们</span></h2>
+                <label class="sw"><input type="checkbox" v-model="ui.noise_filter.enabled"><span class="tr"></span><span
+                    class="t">{{ ui.noise_filter.enabled ? '已开启' : '已关闭' }}</span></label>
+              </div>
+              <div class="card-b" v-if="ui.noise_filter.enabled">
+                <div class="row" style="justify-content:space-between;margin-bottom:6px">
+                  <label class="lbl" style="margin:0">要删掉的内容（每行一条，正则表达式）</label>
+                  <button class="icon-btn" @click="ui._noise = defaults.noise_patterns.join('\n')">恢复默认</button>
+                </div>
+                <textarea v-model="ui._noise" rows="5" spellcheck="false"
+                  style="font-family:Consolas,'Courier New',monospace;font-size:12.5px"></textarea>
+                <div class="hint">只作用于正文，不动标题和链接。普通文字直接写就行；<code>.</code> <code>(</code> <code>)</code> <code>?</code>
+                  这类符号要在前面加 <code>\</code>。写错了保存时会提示是第几条。</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-h">
                 <h2>文字替换</h2>
               </div>
               <div class="card-b">
@@ -1710,6 +1728,7 @@
         u.sources = (s.sources || []).map(x => ({ ...x, interval: x.interval == null ? '' : x.interval }));
         u._norm = mapRows(s.text_replace.normalize_map);
         u._obf = mapRows(s.text_replace.obfuscate_map);
+        u._noise = (s.noise_filter.patterns || []).join('\n');
         return u;
       }
 
@@ -1736,6 +1755,7 @@
         s.sources = u.sources.map(x => ({ ...x, interval: x.interval === '' || x.interval == null ? null : Number(x.interval) }));
         s.text_replace.normalize_map = Object.fromEntries(u._norm.filter(r => r.k).map(r => [r.k, r.v]));
         s.text_replace.obfuscate_map = Object.fromEntries(u._obf.filter(r => r.k).map(r => [r.k, r.v]));
+        s.noise_filter.patterns = String(u._noise || '').split('\n').map(x => x.trim()).filter(Boolean);
         return s;
       }
 
@@ -1754,7 +1774,7 @@
           const ui = ref(null);
           const baseline = ref('');
           const serverWarnings = ref([]);
-          const defaults = reactive({ review_prompt: '', layout_prompt: '', normalize_map: {}, obfuscate_map: {} });
+          const defaults = reactive({ review_prompt: '', layout_prompt: '', normalize_map: {}, obfuscate_map: {}, noise_patterns: [] });
           const saveErrors = ref([]);
           const busy = reactive({ save: false, poll: false, push: false, conv: false, trial: false });
           let savedSettings = null;
