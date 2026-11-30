@@ -170,6 +170,7 @@ class Settings(_Model):
     min_prose_chars: int = 12
     tb_link_mode: str = "tpwd"
     max_images_per_post: int = 3
+    post_images: bool = True   # 配原帖里的图（原帖有图就用原帖的，没有再用转链拿到的商品图）
     skip_no_action: bool = True
     # AI：接口配置（可以有多套），以及审核、排版各自用哪套
     ai_profiles: dict[str, AIProfile] = Field(default_factory=lambda: {"layout": AIProfile(**DEFAULT_LAYOUT_PROFILE)})

@@ -48,3 +48,8 @@ class PollSource:
     async def fetch(self, svc, cursor) -> FetchResult:
         """cursor 是上次记录的进度（首次运行为 None），返回之后的新内容。"""
         raise NotImplementedError
+
+    async def fetch_images(self, svc, item) -> list[str]:
+        """原帖里的图片。列表接口一般不带图，只对要发出去的线报才调用（通常要再请求一次详情页）。
+        来源没有办法取图时返回 item.images。"""
+        return list(item.images)

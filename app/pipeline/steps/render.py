@@ -16,8 +16,9 @@ def link_lines(links, images=None):
 
 
 class Render(Step):
-    """组装最终消息。主产品在前（链接/口令 + 主图），凑单推荐在后单独成段、不配图——
-    凑单品的图混进来会让人误以为那才是主产品。最后按 text_replace.obfuscate_map 替换文字。"""
+    """组装最终消息。主产品在前（链接/口令），凑单推荐在后单独成段。
+    配图：原帖有图用原帖的图，没有就用主产品转链拿到的商品图（凑单品的图不用，免得误以为那是主产品）。
+    标题和正文按 text_replace.obfuscate_map 替换文字。"""
 
     name = "render"
 
@@ -39,5 +40,9 @@ class Render(Step):
             lines.extend(filler_lines)
 
         ctx.text = "\n".join(lines)
+        # 原帖有图就用原帖的图（截图、二维码、多角度商品图都在里面）；没有再用转链拿到的商品主图。
+        # 两边不混用：同一个商品的两张不同地址的图会看起来重复
+        if ctx.item.images:
+            images = list(dict.fromkeys(ctx.item.images))
         ctx.images = images[: max(1, s.max_images_per_post or 3)] if s.enable_image else []
         return None

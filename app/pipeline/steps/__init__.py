@@ -6,6 +6,7 @@ from .dedupe import Dedupe
 from .layout import Layout
 from .match_rules import MatchRules
 from .normalize import Normalize
+from .post_images import PostImages
 from .quality_gate import QualityGate
 from .render import Render
 from .require_target import RequireTarget
@@ -13,6 +14,6 @@ from .roundup import Roundup
 from .send import SendToGroup
 
 __all__ = [
-    "AIReview", "ConvertLinks", "Dedupe", "Layout", "MatchRules", "Normalize", "QualityGate",
+    "AIReview", "ConvertLinks", "Dedupe", "Layout", "MatchRules", "Normalize", "PostImages", "QualityGate",
     "Render", "RequireTarget", "Roundup", "SendToGroup",
 ]

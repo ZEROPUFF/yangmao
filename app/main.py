@@ -27,11 +27,12 @@ def create_app(config: ConfigStore) -> FastAPI:
         http = httpx.AsyncClient(follow_redirects=True, timeout=20)
         store = Store()
         tokens = TokenManager(http, config)
+        sources = build_poll_sources(config.get())
         svc = Services(
             config=config, state=AppState(), store=store, http=http,
-            tokens=tokens, qq=QQClient(http, tokens),
+            tokens=tokens, qq=QQClient(http, tokens), sources={src.id: src for src in sources},
         )
-        scheduler = Scheduler(svc, Pipeline(), build_poll_sources(config.get()))
+        scheduler = Scheduler(svc, Pipeline(), sources)
         app.state.svc = svc
         app.state.scheduler = scheduler
         tasks = [asyncio.create_task(run_gateway(svc, tokens)), *scheduler.start()]

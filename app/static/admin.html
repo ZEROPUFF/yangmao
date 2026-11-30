@@ -1441,16 +1441,24 @@
                 </div>
                 <div class="opt">
                   <div>
-                    <div class="o-t">配商品图</div>
-                    <div class="o-d">第一张图和文字合成一条消息发出</div>
+                    <div class="o-t">配图</div>
+                    <div class="o-d">第一张图和文字合成一条消息发出，其余每张图单独发一条</div>
                   </div>
                   <div class="o-c"><label class="sw"><input type="checkbox" v-model="ui.enable_image"><span
                         class="tr"></span></label></div>
                 </div>
-                <div class="opt">
+                <div class="opt" v-if="ui.enable_image">
+                  <div>
+                    <div class="o-t">用原帖里的图</div>
+                    <div class="o-d">原帖有图就用原帖的图（截图、二维码、多张商品图），没有再用转链拿到的商品主图。每条要多请求一次原帖页面</div>
+                  </div>
+                  <div class="o-c"><label class="sw"><input type="checkbox" v-model="ui.post_images"><span
+                        class="tr"></span></label></div>
+                </div>
+                <div class="opt" v-if="ui.enable_image">
                   <div>
                     <div class="o-t">每条最多配图数</div>
-                    <div class="o-d"></div>
+                    <div class="o-d">原帖图多时只取前几张。图越多，群里一条线报占的消息越多</div>
                   </div>
                   <div class="o-c"><input type="number" min="1" v-model.number="ui.max_images_per_post"><span
                       class="hint">张</span></div>
