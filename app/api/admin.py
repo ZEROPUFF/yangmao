@@ -10,9 +10,10 @@ import os
 import time
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import ValidationError
 
+from .. import shots
 from ..integrations.ai import chat
 from ..integrations.convert import convert_one
 from ..log import clear_logs, log, read_logs
@@ -230,6 +231,65 @@ async def db_sent(request: Request, q: str = "", rule: str = "", page: int = 1, 
     page = max(1, page)
     rows, total, rules = get_svc(request).store.query_sent(q.strip()[:100], rule[:100], (page - 1) * size, size)
     return {"rows": rows, "total": total, "rules": rules, "page": page, "size": size}
+
+
+# ---------------- 找图（下单页截图素材） ----------------
+
+_finder = shots.ShotFinder()
+
+
+@router.get("/api/shots/status")
+async def shots_status():
+    return {**_finder.status(), "days": shots.list_days()}
+
+
+@router.post("/api/shots/start")
+async def shots_start(request: Request):
+    svc = get_svc(request)
+    body = await read_body(request)
+
+    def clamp(v, lo, hi, default):
+        try:
+            return max(lo, min(hi, type(default)(v)))
+        except (TypeError, ValueError):
+            return default
+
+    ok = _finder.start(
+        svc.http, svc.config.get(),
+        pages=clamp(body.get("pages"), 1, 30, 3),
+        min_off=clamp(body.get("min_off"), 0.1, 0.95, 0.5),
+        daily_only=bool(body.get("daily_only", True)),
+        sent_only=bool(body.get("sent_only", False)),
+        rescan=bool(body.get("rescan", False)),
+    )
+    if not ok:
+        return JSONResponse({"ok": False, "error": "已经在找了，等这一轮跑完"}, status_code=409)
+    return {"ok": True}
+
+
+@router.post("/api/shots/stop")
+async def shots_stop():
+    return {"ok": _finder.stop()}
+
+
+@router.get("/api/shots/list")
+async def shots_list(day: str):
+    return {"items": shots.list_items(day)}
+
+
+@router.get("/api/shots/img/{day}/{file}")
+async def shots_img(day: str, file: str):
+    path = shots.image_path(day, file)
+    if not path:
+        return JSONResponse({"ok": False, "error": "图片不存在"}, status_code=404)
+    return FileResponse(path, headers={"Cache-Control": "max-age=86400"})
+
+
+@router.post("/api/shots/delete")
+async def shots_delete(request: Request):
+    body = await read_body(request)
+    ok = shots.delete_item(str(body.get("day") or ""), str(body.get("file") or ""))
+    return {"ok": ok} if ok else JSONResponse({"ok": False, "error": "图片不存在"}, status_code=404)
 
 
 # ---------------- 操作与测试 ----------------

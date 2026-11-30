@@ -880,6 +880,75 @@ textarea.mono {
   color: var(--ink2)
 }
 
+/* ---------------- 找图 ---------------- */
+.card.shot-bar {
+  padding: 10px 16px
+}
+
+.shot-bar .grow {
+  flex: 1
+}
+
+.shot-prog {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px
+}
+
+.shot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px
+}
+
+.shot {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+  display: flex;
+  flex-direction: column
+}
+
+.shot-img {
+  height: 180px;
+  background: #f3f4f6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-in
+}
+
+.shot-img img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain
+}
+
+.shot-info {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px
+}
+
+.shot-info .price {
+  color: var(--bad);
+  font-size: 16px
+}
+
+.shot-name {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis
+}
+
+.shot-act .el-button {
+  padding: 0
+}
+
 /* ---------------- 数据 ---------------- */
 .card.fill>.card-scroll:has(.table-box) {
   display: flex;
