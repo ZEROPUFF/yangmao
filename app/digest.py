@@ -26,6 +26,7 @@ from .sources.base import Item
 CODE_RE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z])\s*0*(\d{1,2})(?!\d)")
 REPLY_TIMEOUT = 90       # 转链 + 排版最多等多久，超时就发原文
 REPLY_CACHE_SECONDS = 2 * 3600
+ACK_AFTER = 2            # 取链接超过几秒还没好，先回一句「正在取链接」
 
 
 # ---------------- 发汇总 ----------------
@@ -49,34 +50,49 @@ def _short_title(title, n=28):
     return t if len(t) <= n else t[: n - 1] + "…"
 
 
+# 汇总里每个大类前面的图标，没列出的用 📦
+CATEGORY_ICONS = {
+    "羊毛福利": "🧧", "纸品": "🧻", "个护": "🪥", "美妆护肤": "💄", "洗衣清洁": "🧺", "图书": "📚", "家居日用": "🏠",
+    "母婴": "🍼", "宠物": "🐾", "医药保健": "💊", "零食": "🍪", "乳品饮料": "🥛", "粮油调味": "🍚", "速食冻品": "🥟",
+    "数码": "🔌", "生鲜果蔬": "🥬",
+}
+RULE = "━━━━━━━━━━━━"
+
+
 def compose_digest(s, rows, start, end):
-    """攒着的线报 → (纯文字, Markdown)。按大类分组，条数多的类在前；每条一行「编号 标题 价格」。"""
+    """攒着的线报 → (纯文字, Markdown)。按大类分组，条数多的类在前；每条一行「编号 标题 价格」。
+    Markdown 版：大标题（#）、每类一行加粗带图标、价格加粗；纯文字版用分隔线和【】把标题框起来。"""
     cfg = s.send.digest
     groups = OrderedDict()
     for r in rows:
         groups.setdefault(r.get("goods_main") or UNKNOWN, []).append(r)
     order = sorted(groups.items(), key=lambda kv: (kv[0] == UNKNOWN, -len(kv[1])))
-    head = f"【线报汇总 {datetime.fromtimestamp(start):%H:%M}–{datetime.fromtimestamp(end):%H:%M}】共 {len(rows)} 条"
-    text, md, shown = [head], [f"**{md_escape(obfuscate(s, head))}**"], 0
+    span = f"{datetime.fromtimestamp(start):%H:%M}–{datetime.fromtimestamp(end):%H:%M}"
+    title = obfuscate(s, f"线报汇总 {span}")
+    text = [RULE, f"📢【{title}】共 {len(rows)} 条", RULE]
+    md = [f"# 📢 {md_escape(title)}", f"共 **{len(rows)}** 条，发编号取链接"]
+    shown = 0
     for main, items in order:
         name = "其他" if main == UNKNOWN else main
-        text += ["", f"{name} {len(items)} 条"]
-        md += ["", f"**{md_escape(name)} {len(items)} 条**"]
+        icon = CATEGORY_ICONS.get(main, "📦")
+        text += ["", f"{icon}【{name}】{len(items)} 条"]
+        md += ["", f"**{icon} {md_escape(name)} · {len(items)} 条**"]
         for r in items:
             if shown >= cfg.max_lines:
                 break
             shown += 1
-            line = obfuscate(s, f"{_short_title(r['title'])} {_price_text(r)}".strip())
-            text.append(f"{r['code']} {line}")
-            md.append(f"`{r['code']}` {md_escape(line)}")
+            name_part = obfuscate(s, _short_title(r["title"]))
+            price = obfuscate(s, _price_text(r)) if _price_text(r) else ""
+            text.append(f"{r['code']} {name_part} {price}".rstrip())
+            md.append(f"`{r['code']}` {md_escape(name_part)}" + (f" **{md_escape(price)}**" if price else ""))
     if shown < len(rows):
         more = f"……还有 {len(rows) - shown} 条，@我 发编号也能取"
         text += ["", more]
         md += ["", md_escape(more)]
     if cfg.footer.strip():
         foot = cfg.footer.replace("{code}", rows[0]["code"])
-        text += ["", foot]
-        md += ["", md_escape(foot)]
+        text += ["", RULE, foot]
+        md += ["", "***", md_escape(foot)]
     return "\n".join(text), "\n".join(md)
 
 
@@ -218,13 +234,20 @@ async def handle_at_message(svc, d):
         return
     svc.store.count_digest_request(row["id"])
     lock = _locks.setdefault(row["id"], asyncio.Lock())
+    if lock.locked():   # 别人刚要过、还在转链，这位也先回一句
+        await reply(f"{code} 正在取链接，稍等几秒～")
     async with lock:   # 好几个人同时要同一条，只转一次链
         fresh = svc.store.find_digest(code, time.time() - cfg.keep_hours * 3600) or row
         if fresh.get("reply_text") and time.time() - (fresh.get("reply_at") or 0) < REPLY_CACHE_SECONDS:
             text, md = fresh["reply_text"], fresh["reply_md"] or ""
             cached = True
         else:
-            text, md = await build_reply(svc, row)
+            # 转链 + 排版要几秒到十几秒：ACK_AFTER 秒还没好就先回一句，让人知道机器人收到了
+            task = asyncio.create_task(build_reply(svc, row))
+            done, _ = await asyncio.wait({task}, timeout=ACK_AFTER)
+            if not done:
+                await reply(f"{code} 正在取链接，稍等几秒～")
+            text, md = await task
             svc.store.save_digest_reply(row["id"], text, md)
             cached = False
     status = await reply(f"{code}\n{text}", f"`{code}`\n{md}" if md else "")
