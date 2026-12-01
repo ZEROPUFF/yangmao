@@ -42,6 +42,7 @@ class Scheduler:
             for item in result.items:
                 outcome = await self.pipeline.process(item, svc, settings)
                 svc.state.record(item, outcome)
+                self._save_record(item, outcome, settings)
                 if outcome.kind == "halted":
                     return sent
                 if outcome.kind == "sent":
@@ -49,6 +50,19 @@ class Scheduler:
                 svc.store.set_cursor(src.id, item.cursor)
             svc.state.last_poll_sent = sent
             return sent
+
+    def _save_record(self, item, outcome, settings):
+        """处理记录存进 data.db（数据页「处理记录」）。存失败只写日志，不影响转发。"""
+        try:
+            self.svc.store.save_post({
+                "source": item.source, "source_id": str(item.source_id), "title": item.title, "url": item.url,
+                "category": item.category, "rule": outcome.rule, "kind": outcome.kind,
+                "code": outcome.code or outcome.kind, "reason": outcome.reason, "detail": outcome.detail,
+                "raw": (outcome.raw or item.text or "")[:6000], "text": outcome.text,
+                "links": outcome.link_details, "events": outcome.events,
+            }, keep_days=settings.storage.records_days)
+        except Exception as e:  # noqa: BLE001
+            log(f"{item.ref} 处理记录写入 data.db 失败: {type(e).__name__}: {e}")
 
     async def poll_all_once(self):
         for src in self.sources:

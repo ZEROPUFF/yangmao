@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 
 from ..integrations.convert import platform_of
-from ..log import log
+from ..log import log, trace
 from .context import Halt, PostContext, Skip
 from .steps import (
     AffFilter, AIReview, ConvertLinks, Dedupe, Layout, MatchRules, Normalize, PostImages, QualityGate, Render, RequireTarget,
@@ -37,6 +37,10 @@ class Outcome:
     text: str = ""     # 发出去（或本应发出去）的消息正文
     # 电商链接（京东 / 淘宝 / 拼多多）的转链结果：[{"platform": "jd", "ok": True}, ...]；其他网站的链接不在里面
     links: list = field(default_factory=list)
+    # 处理记录（存进 data.db 的 posts 表）用
+    link_details: list = field(default_factory=list)   # 所有要发的链接：原链接、平台、推广链接、成没成
+    events: list = field(default_factory=list)         # 处理期间写的日志 [[时间戳, 内容], ...]
+    raw: str = ""                                       # 原文（读到原帖正文的话是原帖正文）
 
 
 class Pipeline:
@@ -45,6 +49,14 @@ class Pipeline:
 
     async def process(self, item, svc, settings=None):
         ctx = PostContext(item=item, settings=settings or svc.config.get())
+        with trace() as events:
+            outcome = await self._run(ctx, svc)
+        outcome.events = events
+        outcome.link_details = self._link_details(ctx)
+        outcome.raw = ctx.item.text or ""
+        return outcome
+
+    async def _run(self, ctx, svc):
         for step in self.steps:
             result = await step.run(ctx, svc)
             if isinstance(result, (Skip, Halt)):
@@ -66,4 +78,19 @@ class Pipeline:
             platform = platform_of(url)
             if platform:
                 out.append({"platform": platform, "ok": bool(line.conv.url)})
+        return out
+
+    @staticmethod
+    def _link_details(ctx):
+        out = []
+        for url, line in ctx.links.items():
+            platform = platform_of(url)
+            out.append({
+                "original": url,
+                "platform": platform or "",
+                # 只有京东 / 淘宝 / 拼多多算转链成没成；其他网站的链接原样发，ok 为 None
+                "ok": bool(line.conv.url) if platform else None,
+                "url": line.conv.url or "",
+                "extra": line.conv.extra or "",
+            })
         return out

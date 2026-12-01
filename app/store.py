@@ -2,6 +2,8 @@
 
 cursors 表：每个来源各自的拉取进度，例如线报酷记的是「已处理到的文章 id」。
 sent 表：发送成功的记录，去重时拿来比对；只保留最近 7 天。
+posts 表：每条线报的处理记录（发没发都记）：结果、原因、每个链接的转链结果、发出去的正文、处理期间的日志；
+          保留天数在 config.json 的 storage.records_days。
 """
 
 import json
@@ -12,6 +14,10 @@ import time
 
 from .log import log
 from .paths import DB_PATH, LEGACY_SEEN_PATH
+
+
+POST_FIELDS = ("source", "source_id", "title", "url", "category", "rule", "kind", "code", "reason", "detail",
+               "raw", "text", "links", "events")
 
 
 class Store:
@@ -28,7 +34,18 @@ class Store:
             " rule TEXT NOT NULL, title TEXT NOT NULL, fingerprint TEXT NOT NULL, sent_at REAL NOT NULL)"
         )
         self._db.execute("CREATE INDEX IF NOT EXISTS sent_at_idx ON sent (sent_at)")
+        # 每条线报一行处理记录（发没发都记）。同一条重试时（未捕获群、发送失败）更新这一行，attempts 加一
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS posts ("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, source_id TEXT NOT NULL,"
+            " title TEXT NOT NULL, url TEXT, category TEXT, rule TEXT, kind TEXT NOT NULL, code TEXT NOT NULL,"
+            " reason TEXT, detail TEXT, raw TEXT, text TEXT, links TEXT, events TEXT,"
+            " attempts INTEGER NOT NULL DEFAULT 1, created_at REAL NOT NULL, updated_at REAL NOT NULL,"
+            " UNIQUE (source, source_id))"
+        )
+        self._db.execute("CREATE INDEX IF NOT EXISTS posts_updated_idx ON posts (updated_at)")
         self._db.commit()
+        self._last_cleanup = 0
         self._migrate_legacy_seen()
 
     def get_cursor(self, source):
@@ -65,6 +82,74 @@ class Store:
                 (since,),
             ).fetchall()
 
+    # ---- 处理记录 ----
+
+    def save_post(self, rec, keep_days=30):
+        """写入 / 更新一条线报的处理记录。rec 的键见 POST_FIELDS；links、events 是列表，存成 JSON。
+        每小时顺手删一次超过 keep_days 天的旧记录。"""
+        now = time.time()
+        values = {k: rec.get(k) for k in POST_FIELDS}
+        values["links"] = json.dumps(rec.get("links") or [], ensure_ascii=False)
+        values["events"] = json.dumps(rec.get("events") or [], ensure_ascii=False)
+        cols = ", ".join(POST_FIELDS)
+        marks = ", ".join("?" for _ in POST_FIELDS)
+        updates = ", ".join(f"{k} = excluded.{k}" for k in POST_FIELDS if k not in ("source", "source_id"))
+        with self._lock:
+            self._db.execute(
+                f"INSERT INTO posts ({cols}, attempts, created_at, updated_at) VALUES ({marks}, 1, ?, ?)"
+                f" ON CONFLICT(source, source_id) DO UPDATE SET {updates},"
+                " attempts = posts.attempts + 1, updated_at = excluded.updated_at",
+                [*(values[k] for k in POST_FIELDS), now, now],
+            )
+            if now - self._last_cleanup > 3600:
+                self._last_cleanup = now
+                self._db.execute("DELETE FROM posts WHERE updated_at < ?", (now - keep_days * 86400,))
+            self._db.commit()
+
+    def query_posts(self, q="", code="", offset=0, limit=50):
+        """处理记录分页查询，新的在前。q 按标题或编号模糊匹配，code 按结果代号筛选（"problem" = 转链有失败的）。
+        返回 (行列表, 总数, {代号: 条数})。列表不带原文、正文和日志，看详情用 get_post()。"""
+        where, args = [], []
+        if q:
+            like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            where.append("(title LIKE ? ESCAPE '\\' OR source_id LIKE ? ESCAPE '\\')")
+            args += [like, like]
+        if code == "convert_fail":
+            where.append("links LIKE '%\"ok\": false%'")
+        elif code:
+            where.append("code = ?")
+            args.append(code)
+        cond = (" WHERE " + " AND ".join(where)) if where else ""
+        with self._lock:
+            total = self._db.execute("SELECT COUNT(*) FROM posts" + cond, args).fetchone()[0]
+            rows = self._db.execute(
+                "SELECT id, source, source_id, title, category, rule, kind, code, reason, links, attempts, updated_at"
+                " FROM posts" + cond + " ORDER BY updated_at DESC LIMIT ? OFFSET ?", [*args, limit, offset],
+            ).fetchall()
+            codes = dict(self._db.execute("SELECT code, COUNT(*) FROM posts GROUP BY code").fetchall())
+            codes["convert_fail"] = self._db.execute(
+                "SELECT COUNT(*) FROM posts WHERE links LIKE '%\"ok\": false%'").fetchone()[0]
+        keys = ("id", "source", "source_id", "title", "category", "rule", "kind", "code", "reason", "links",
+                "attempts", "updated_at")
+        out = []
+        for r in rows:
+            d = dict(zip(keys, r))
+            d["links"] = json.loads(d["links"] or "[]")
+            out.append(d)
+        return out, total, codes
+
+    def get_post(self, post_id):
+        with self._lock:
+            cur = self._db.execute("SELECT * FROM posts WHERE id = ?", (post_id,))
+            row = cur.fetchone()
+            names = [c[0] for c in cur.description]
+        if not row:
+            return None
+        d = dict(zip(names, row))
+        d["links"] = json.loads(d["links"] or "[]")
+        d["events"] = json.loads(d["events"] or "[]")
+        return d
+
     # ---- 管理台「数据」页用，只读 ----
 
     def query_sent(self, q="", rule="", offset=0, limit=50):
@@ -97,12 +182,13 @@ class Store:
         with self._lock:
             sent_n, first, last = self._db.execute("SELECT COUNT(*), MIN(sent_at), MAX(sent_at) FROM sent").fetchone()
             cur_n = self._db.execute("SELECT COUNT(*) FROM cursors").fetchone()[0]
+            posts_n, posts_first = self._db.execute("SELECT COUNT(*), MIN(created_at) FROM posts").fetchone()
         try:
             size = os.path.getsize(DB_PATH)
         except OSError:
             size = 0
         return {"path": DB_PATH, "size": size, "sent": sent_n, "cursors": cur_n, "first_sent": first, "last_sent": last,
-                "keep_days": self.KEEP_SENT_SECONDS // 86400}
+                "keep_days": self.KEEP_SENT_SECONDS // 86400, "posts": posts_n, "first_post": posts_first}
 
     def close(self):
         with self._lock:

@@ -221,8 +221,26 @@ async def clear():
 
 @router.get("/api/db/summary")
 async def db_summary(request: Request):
-    store = get_svc(request).store
-    return {**store.db_summary(), "cursors_list": store.list_cursors()}
+    svc = get_svc(request)
+    store = svc.store
+    return {**store.db_summary(), "cursors_list": store.list_cursors(),
+            "records_days": svc.config.get().storage.records_days}
+
+
+@router.get("/api/db/posts")
+async def db_posts(request: Request, q: str = "", code: str = "", page: int = 1, size: int = 50):
+    size = max(10, min(size, 200))
+    page = max(1, page)
+    rows, total, codes = get_svc(request).store.query_posts(q.strip()[:100], code[:40], (page - 1) * size, size)
+    return {"rows": rows, "total": total, "codes": codes, "labels": OUTCOME_LABELS, "page": page, "size": size}
+
+
+@router.get("/api/db/posts/{post_id}")
+async def db_post(request: Request, post_id: int):
+    post = get_svc(request).store.get_post(post_id)
+    if not post:
+        return JSONResponse({"error": "没有这条记录（可能已过期删除）"}, status_code=404)
+    return post
 
 
 @router.get("/api/db/sent")

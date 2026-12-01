@@ -424,6 +424,11 @@ class AIConfig(_Model):
     layout: AILayoutConfig = Field(default_factory=AILayoutConfig)
 
 
+class StorageConfig(_Model):
+    """data.db 里的处理记录保留多久。"""
+    records_days: int = Field(30, ge=1, le=365)   # 每条线报的处理记录（数据页「处理记录」）保留天数
+
+
 class Settings(_Model):
     qq: QQConfig = Field(default_factory=QQConfig)
     server: ServerConfig = Field(default_factory=ServerConfig)
@@ -434,6 +439,7 @@ class Settings(_Model):
     send: SendConfig = Field(default_factory=SendConfig)
     ai: AIConfig = Field(default_factory=AIConfig)
     text_replace: TextReplaceConfig = Field(default_factory=TextReplaceConfig)   # 变体还原 / 发出前替换
+    storage: StorageConfig = Field(default_factory=StorageConfig)               # 处理记录保留多久
 
 
 class ConfigError(Exception):
