@@ -57,6 +57,13 @@ CATEGORY_ICONS = {
     "数码": "🔌", "生鲜果蔬": "🥬",
 }
 RULE = "━━━━━━━━━━━━"
+# QQ 的 Markdown 不能改字体颜色，编号用彩色 emoji 拼出来：A07 → 🅰️0️⃣7️⃣（A、B 是红底方块，数字是蓝底方块）
+_LETTER_BADGES = {"A": "🅰️", "B": "🅱️"}
+
+
+def code_badge(code):
+    letter, digits = code[:1], code[1:]
+    return _LETTER_BADGES.get(letter, letter) + "".join(d + "\ufe0f\u20e3" for d in digits)
 
 
 def compose_digest(s, rows, start, end):
@@ -70,7 +77,8 @@ def compose_digest(s, rows, start, end):
     span = f"{datetime.fromtimestamp(start):%H:%M}–{datetime.fromtimestamp(end):%H:%M}"
     title = obfuscate(s, f"线报汇总 {span}")
     text = [RULE, f"📢【{title}】共 {len(rows)} 条", RULE]
-    md = [f"# 📢 {md_escape(title)}", f"共 **{len(rows)}** 条，发编号取链接"]
+    first = rows[0]["code"]
+    md = [f"# 📢 {md_escape(title)}", f"共 **{len(rows)}** 条 · {code_badge(first)} 就发 **{first}**"]
     shown = 0
     for main, items in order:
         name = "其他" if main == UNKNOWN else main
@@ -83,8 +91,9 @@ def compose_digest(s, rows, start, end):
             shown += 1
             name_part = obfuscate(s, _short_title(r["title"]))
             price = obfuscate(s, _price_text(r)) if _price_text(r) else ""
-            text.append(f"{r['code']} {name_part} {price}".rstrip())
-            md.append(f"`{r['code']}` {md_escape(name_part)}" + (f" **{md_escape(price)}**" if price else ""))
+            badge = code_badge(r["code"])
+            text.append(f"{badge} {name_part} {price}".rstrip())
+            md.append(f"{badge} {md_escape(name_part)}" + (f" **{md_escape(price)}**" if price else ""))
     if shown < len(rows):
         more = f"……还有 {len(rows) - shown} 条，@我 发编号也能取"
         text += ["", more]
@@ -169,7 +178,9 @@ _locks = {}
 
 
 def parse_code(content):
-    m = CODE_RE.search(content or "")
+    # 群友可能直接复制汇总里的 🅰️0️⃣7️⃣，先还原成 A07
+    content = (content or "").replace("🅰", "A").replace("🅱", "B").replace("\ufe0f", "").replace("\u20e3", "")
+    m = CODE_RE.search(content)
     if not m:
         return None
     return f"{m.group(1).upper()}{int(m.group(2)):02d}"
