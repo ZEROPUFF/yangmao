@@ -325,7 +325,7 @@ async def test_convert(request: Request):
     link = str(body.get("link") or "").strip()
     if not link:
         return JSONResponse({"ok": False, "error": "链接为空"}, status_code=400)
-    conv = await convert_one(svc.http, svc.config.get(), link)
+    conv = await convert_one(svc.http, svc.config.get(), link, "管理台测试")
     return {"ok": True, **conv.api_view()}
 
 

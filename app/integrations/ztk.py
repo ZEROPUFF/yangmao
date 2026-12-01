@@ -18,6 +18,19 @@ class ZtkBusy(Exception):
     """折淘客说忙，或者 HTTP 429 / 5xx。"""
 
 
+class ConvertFail(Exception):
+    """转链没成功，消息是给人看的原因（会写进日志，和线报、链接写在同一行）。"""
+
+
+def brief(data, s, n=200):
+    """日志里显示接口返回：截短，去掉密钥。"""
+    text = str(data)[:n]
+    for secret in (s.convert.zhetaoke.appkey, s.convert.pdd.app_secret):
+        if secret:
+            text = text.replace(secret, "***")
+    return text
+
+
 def _looks_busy(data):
     if not isinstance(data, dict):
         return False

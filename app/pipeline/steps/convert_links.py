@@ -14,6 +14,7 @@ class ConvertLinks(Step):
         found = [u for u, is_shop in extract_links(ctx.item.text) if not is_shop]
         ctx.link_count = len(found)
         max_links = max(1, s.convert.max_links or 5)
+        ref = f"{ctx.item.ref}「{ctx.item.title[:24]}」"   # 日志里看得出是哪条线报、哪个商品
         for u in found[:max_links]:
-            ctx.links[u] = LinkLine(u, await convert_one(svc.http, s, u))
+            ctx.links[u] = LinkLine(u, await convert_one(svc.http, s, u, ref))
         return None

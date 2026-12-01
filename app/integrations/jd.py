@@ -3,7 +3,7 @@
 import json
 import re
 
-from .ztk import ztk_get
+from .ztk import ConvertFail, brief, ztk_get
 
 
 def jd_candidates(link):
@@ -26,7 +26,9 @@ def jd_candidates(link):
 
 
 async def convert_jd(http, s, link):
-    """返回 (推广短链, 商品主图, 京口令)；signurl=5 一次调用同时拿到。"""
+    """返回 (推广短链, 商品主图, 京口令)；signurl=5 一次调用同时拿到。
+    几个候选都没转成抛 ConvertFail，接口不通抛 RuntimeError。"""
+    data = None
     for cand in jd_candidates(link):
         data = await ztk_get(
             http,
@@ -50,4 +52,4 @@ async def convert_jd(http, s, link):
         short = ((inner or {}).get("data") or {}).get("shortURL")
         if short:
             return short, None, None
-    return None, None, None
+    raise ConvertFail(f"京东联盟没返回推广链接 {brief(data, s, 150)}")

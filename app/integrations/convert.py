@@ -37,12 +37,18 @@ def platform_of(link):
     return None
 
 
-async def convert_one(http, s, link):
+PLATFORM_NAMES = {"jd": "京东", "taobao": "淘宝", "pdd": "拼多多"}
+
+
+async def convert_one(http, s, link, ref=""):
+    """ref 是日志里标明「哪条线报」的前缀，例如 线报 xianbao_fun#123「标题」；成功和失败都只写一行日志。"""
     c = s.convert
     if not c.enabled or not c.zhetaoke.appkey:
         return Conversion()
     link = re.split(r"[^\x00-\x7F]", link)[0].rstrip(".,;:!?)")
     platform = platform_of(link)
+    name = PLATFORM_NAMES.get(platform, "")
+    head = (ref + " " if ref else "") + name
     conv = Conversion()
     try:
         if platform == "jd" and c.jd.enabled and c.jd.union_id:
@@ -52,7 +58,10 @@ async def convert_one(http, s, link):
         elif platform == "taobao" and c.taobao.enabled:
             tpwd = None
             if c.taobao.sid and c.taobao.pid:
-                conv.url, tpwd, conv.image = await convert_tb(http, s, link)
+                try:
+                    conv.url, tpwd, conv.image = await convert_tb(http, s, link)
+                except Exception as e:  # noqa: BLE001  没转成也去拿商品图
+                    log(f"{head}转链失败（保留原链接）{link}: {e}")
                 if tpwd:
                     conv.extra = f"复制这条淘口令打开淘宝：{tpwd}"
                     if c.taobao.link_mode != "link":
@@ -64,9 +73,9 @@ async def convert_one(http, s, link):
             # 拼多多没有口令，只换短链
             conv.url, conv.image = await convert_pdd(http, s, link)
     except Exception as e:
-        log(f"转链失败（保留原链接）{link}: {e}")
+        log(f"{head}转链失败（保留原链接）{link}: {e}")
         return Conversion()
     conv.is_item = conv.is_item or bool(conv.image)
-    if conv.url and not conv.drop_link:
-        log(f"转链成功: {link} -> {conv.url}")
+    if conv.url:
+        log(f"{head}转链成功: {link} -> " + ("淘口令（口令模式不放链接）" if conv.drop_link else conv.url))
     return conv
