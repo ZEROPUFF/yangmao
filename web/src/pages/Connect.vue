@@ -5,6 +5,7 @@ import Card from '@/components/Card.vue'
 import Num from '@/components/Num.vue'
 import Opt from '@/components/Opt.vue'
 import PageHead from '@/components/PageHead.vue'
+import Seg from '@/components/Seg.vue'
 import Switch from '@/components/Switch.vue'
 import { api } from '@/lib/api.js'
 import { randomKey } from '@/lib/format.js'
@@ -27,6 +28,7 @@ function platformState(on, filled) {
   return filled ? ['可用', 'success'] : ['账号没填全', 'warning']
 }
 const jdState = computed(() => platformState(c.value.jd.enabled, !!c.value.jd.union_id))
+const lp = computed(() => ui.value.convert.taobao.landing)
 const tbState = computed(() => platformState(c.value.taobao.enabled, !!(c.value.taobao.sid && c.value.taobao.pid)))
 const pddState = computed(() => {
   const p = c.value.pdd
@@ -48,6 +50,7 @@ const convText = computed(() => {
   const r = conv.value
   if (!r) return ''
   if (r.error) return r.error
+  if (r.landing) return '领券落地页：' + r.landing
   if (r.converted) return '推广链接：' + r.converted
   if (r.converted === false) return '口令模式，不输出链接'
   return '没转成（平台关了、账号没填、不是单品，或接口有问题），会保留原链接'
@@ -156,6 +159,31 @@ const convText = computed(() => {
                   </el-select>
                 </el-form-item>
               </div>
+              <div class="plat-h" style="margin-top:4px">
+                <b style="font-size:13px">领券落地页（可选）</b>
+                <span class="grow"></span><Switch v-model="lp.enabled" />
+              </div>
+              <div class="hint" style="margin:0 0 8px">转链成功后在自己的 Cloudflare Worker 上生成短链接，打开是券面额、券后价、倒计时和「一键复制淘口令」。Worker 代码和部署步骤在 <code>tools/landing/</code>。</div>
+              <template v-if="lp.enabled">
+                <div class="grid">
+                  <el-form-item label="Worker 地址">
+                    <el-input v-model="lp.base_url" placeholder="https://quan.你的域名" />
+                  </el-form-item>
+                  <el-form-item label="密钥（和 Worker 里的 TOKEN 一样）">
+                    <el-input type="password" show-password v-model="lp.api_token" autocomplete="new-password"
+                      :placeholder="lp.api_token_set ? '已设置（留空不修改）' : '未设置'">
+                      <template #append><el-button @click="lp.api_token = randomKey()">随机</el-button></template>
+                    </el-input>
+                  </el-form-item>
+                </div>
+                <div class="hint warn" v-if="lp.base_url && !lp.base_url.startsWith('https://')" style="margin:-10px 0 10px">地址要以 https:// 开头</div>
+                <Opt title="用在哪" desc="QQ 可能拦截没在开放平台配置过的域名，先只在 @机器人 的回复里试">
+                  <Seg v-model="lp.where" :options="[['reply', '只在 @ 回复'], ['all', '所有消息']]" />
+                </Opt>
+                <Opt title="链接下面附淘口令" desc="落地页链接被 QQ 拦了，群友也能直接复制口令">
+                  <Switch v-model="lp.keep_tpwd" />
+                </Opt>
+              </template>
             </div>
 
             <div class="plat">

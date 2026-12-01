@@ -61,6 +61,8 @@ class PostContext:
     goods: dict = field(default_factory=dict)
     # Enqueue：汇总模式下攒起来时给的编号
     digest_code: str = ""
+    # 群友 @机器人 取链接时做的回复（不是发到群里的线报）；领券落地页默认只用在这里
+    for_reply: bool = False
     # ConvertLinks
     link_count: int = 0                                         # 正文里的链接数（不含店铺链接）
     links: dict[str, LinkLine] = field(default_factory=dict)    # 要发的链接：原链接 → 转链结果，按原文顺序

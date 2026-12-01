@@ -166,7 +166,7 @@ async def build_reply(svc, row):
                 cursor="", url=row["url"], images=row["images"])
     rule = next((r for r in s.rules if r.name == row["rule"]), None) or SimpleNamespace(
         name=row["rule"], display_label=row["label"] or row["rule"])
-    ctx = PostContext(item=item, settings=s, rule=rule)
+    ctx = PostContext(item=item, settings=s, rule=rule, for_reply=True)
     try:
         async def run():
             for step in (ConvertLinks(), Roundup(), Layout(), Render()):

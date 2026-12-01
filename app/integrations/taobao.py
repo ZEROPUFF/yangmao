@@ -21,7 +21,7 @@ async def tb_extract_long_link(http, link):
 
 
 async def convert_tb(http, s, link):
-    """淘宝转链：先解析商品编号拿到字符串ID，再高佣转链。返回 (推广链接, 淘口令, 商品图)。
+    """淘宝转链：先解析商品编号拿到字符串ID，再高佣转链。返回 (推广链接, 淘口令, 商品图, 落地页数据)。
     解析顺序：短链落地页里的 s.click 长链接（最稳）→ 短链本身。
     没转成抛 ConvertFail（原因里写清楚每一步），接口不通抛 RuntimeError。"""
     if "m.tb.cn" in link:
@@ -55,7 +55,27 @@ async def convert_tb(http, s, link):
         raise ConvertFail(f"高佣转链未成功 {brief(d2, s, 180)}")
     c = content[0]
     new = c.get("coupon_click_url") or c.get("shorturl2") or c.get("shorturl") or c.get("item_url")
-    return new, c.get("tkl"), c.get("pict_url")
+    return new, c.get("tkl"), c.get("pict_url"), _page_data(c, new)
+
+
+def _page_data(c, url):
+    """高佣转链返回里领券落地页要用的几项（字段名见折淘客 open_gaoyongzhuanlian）。"""
+    img = str(c.get("pict_url") or c.get("white_image") or "")
+    if img.startswith("//"):
+        img = "https:" + img
+    return {
+        "title": c.get("tao_title") or c.get("title") or "",
+        "img_url": img,
+        "origin_price": str(c.get("size") or ""),
+        "price": str(c.get("quanhou_jiage") or ""),
+        "coupon": str(c.get("coupon_info_money") or ""),
+        "coupon_info": c.get("coupon_info") or "",
+        "coupon_start_time": c.get("coupon_start_time") or "",
+        "coupon_end_time": c.get("coupon_end_time") or "",
+        "shop": c.get("shop_title") or c.get("nick") or "",
+        "token": c.get("tkl") or "",
+        "url": url or "",
+    }
 
 
 async def tb_image(http, link):

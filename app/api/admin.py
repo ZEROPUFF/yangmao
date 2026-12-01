@@ -18,6 +18,7 @@ from ..digest import compose_digest
 from ..stats import build_stats
 from ..integrations.ai import chat
 from ..integrations.convert import convert_one
+from ..integrations.landing import apply_landing
 from ..log import clear_logs, log, read_logs
 from ..paths import ADMIN_DIST_DIR
 from ..pipeline import Pipeline
@@ -34,7 +35,8 @@ from .util import get_svc, read_body
 router = APIRouter()
 
 # 不回显的密钥：(分组路径, 字段名)
-SECRETS = (("qq", "app_secret"), ("convert.zhetaoke", "appkey"), ("convert.pdd", "app_secret"))
+SECRETS = (("qq", "app_secret"), ("convert.zhetaoke", "appkey"), ("convert.pdd", "app_secret"),
+           ("convert.taobao.landing", "api_token"))
 _background = set()  # 持有后台任务的引用，防止被垃圾回收
 
 
@@ -165,6 +167,9 @@ def config_warnings(s: Settings) -> list[str]:
         out.append("京东转链开着，但没填京东 unionId")
     if c.enabled and c.taobao.enabled and not (c.taobao.sid and c.taobao.pid):
         out.append("淘宝转链开着，但淘宝 SID 或 PID 没填")
+    lp = c.taobao.landing
+    if lp.enabled and not (lp.base_url.startswith("https://") and lp.api_token):
+        out.append("领券落地页开着，但 Worker 地址（要 https://）或密钥没填，先照常发淘口令")
     pdd = [c.pdd.app_key, c.pdd.app_secret, c.pdd.pid]
     if c.enabled and c.pdd.enabled and not all(pdd):
         out.append("拼多多转链开着，但 App Key、App Secret、PID 没填全")
@@ -426,8 +431,10 @@ async def test_convert(request: Request):
     link = str(body.get("link") or "").strip()
     if not link:
         return JSONResponse({"ok": False, "error": "链接为空"}, status_code=400)
-    conv = await convert_one(svc.http, svc.config.get(), link, "管理台测试")
-    return {"ok": True, **conv.api_view()}
+    s = svc.config.get()
+    conv = await convert_one(svc.http, s, link, "管理台测试")
+    landing = await apply_landing(svc.http, s, conv, "管理台测试")
+    return {"ok": True, **conv.api_view(), "landing": conv.url if landing else ""}
 
 
 @router.post("/api/test-ai")

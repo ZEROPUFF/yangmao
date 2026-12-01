@@ -385,11 +385,22 @@ class JDConvertConfig(_Model):
     union_id: str = ""
 
 
+class LandingConfig(_Model):
+    """淘宝领券落地页（可选）：转链成功后在自己的 Cloudflare Worker 上生成一个短链接，
+    打开是券面额、券后价、倒计时和「一键复制淘口令」的页面。Worker 代码在 tools/landing/worker.js。"""
+    enabled: bool = False
+    base_url: str = ""        # Worker 的地址，例如 https://quan.example.com
+    api_token: str = ""       # 和 Worker 里的 TOKEN 一样，用来生成短链接
+    where: Literal["reply", "all"] = "reply"   # reply = 只在 @机器人 取链接的回复里用；all = 实时发的线报也用
+    keep_tpwd: bool = True    # 落地页链接下面照样附一行淘口令（链接被 QQ 拦了也能用）
+
+
 class TaobaoConvertConfig(_Model):
     enabled: bool = True
     sid: str = ""                                 # 折淘客里的淘宝授权 SID（导购）
     pid: str = ""                                 # 淘宝联盟推广位 mm_xxx_xxx_xxx
     link_mode: Literal["tpwd", "link"] = "tpwd"   # tpwd = 只发淘口令；link = 链接 + 淘口令
+    landing: LandingConfig = Field(default_factory=LandingConfig)
 
 
 class PddConvertConfig(_Model):

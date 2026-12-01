@@ -20,6 +20,7 @@ class Conversion:
     image: str | None = None   # 商品主图
     extra: str | None = None   # 附加一行，例如口令
     is_item: bool = False      # 确认是单品（有商品图或淘口令），用于合集判定
+    page: dict | None = None   # 淘宝：领券落地页要用的商品和券信息（见 taobao._page_data）
 
     def api_view(self):
         """管理台「测试转链」用的旧格式：converted 为 False 表示口令模式不输出链接。"""
@@ -59,7 +60,7 @@ async def convert_one(http, s, link, ref=""):
             tpwd = None
             if c.taobao.sid and c.taobao.pid:
                 try:
-                    conv.url, tpwd, conv.image = await convert_tb(http, s, link)
+                    conv.url, tpwd, conv.image, conv.page = await convert_tb(http, s, link)
                 except Exception as e:  # noqa: BLE001  没转成也去拿商品图
                     log(f"{head}转链失败（保留原链接）{link}: {e}")
                 if tpwd:
