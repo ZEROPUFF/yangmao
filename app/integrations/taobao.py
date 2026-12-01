@@ -75,6 +75,8 @@ def _page_data(c, url):
         "shop": c.get("shop_title") or c.get("nick") or "",
         "token": c.get("tkl") or "",
         "url": url or "",
+        # s.tb.cn 短链：iPhone 上打开会直接拉起淘宝 App（iOS 通用链接），落地页复制口令后自动打开它
+        "tb_short": c.get("shorturl2") or "",
     }
 
 

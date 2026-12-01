@@ -10,8 +10,9 @@
 
 const FIELDS = {
   title: 120, img_url: 500, origin_price: 16, price: 16, coupon: 16, coupon_info: 60,
-  coupon_start_time: 25, coupon_end_time: 25, shop: 60, token: 80, url: 1500,
+  coupon_start_time: 25, coupon_end_time: 25, shop: 60, token: 80, url: 1500, tb_short: 200,
 }
+const TB_SHORT_RE = /^https:\/\/(s|m)\.tb\.cn\/h\.[A-Za-z0-9]+$/
 const ID_RE = /^[A-Za-z0-9]{7}$/
 const TB_HOST_RE = /(^|\.)(taobao\.com|tmall\.com|tb\.cn)$/i
 const DAY = 86400
@@ -73,6 +74,7 @@ async function create(request, env) {
   for (const [k, max] of Object.entries(FIELDS)) data[k] = String(body[k] ?? '').trim().slice(0, max)
   data.img_url = httpsUrl(data.img_url, false)
   data.url = httpsUrl(data.url, true)
+  if (!TB_SHORT_RE.test(data.tb_short)) data.tb_short = ''
   if (!data.token && !data.url) return json({ error: '没有淘口令也没有链接' }, 400)
   // 存到券结束后一天，最少 2 天、最多 31 天
   const end = cnTime(data.coupon_end_time)
@@ -269,7 +271,9 @@ padding:11px 18px;border-radius:999px;z-index:50;opacity:0;pointer-events:none;t
   var tokenText = d.token ? d.token + ' ' + d.title : ''
   if (tokenText) $('tokenBox').textContent = tokenText
   else { $('tokenCard').classList.add('hide'); $('ctaBtn').classList.add('hide') }
-  if (d.url) { $('openBtn').href = d.url; $('openBtn').classList.remove('hide') }
+  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || '')
+  var openUrl = d.tb_short || d.url
+  if (openUrl) { $('openBtn').href = openUrl; $('openBtn').classList.remove('hide') }
 
   var startT = cnTime(d.coupon_start_time), endT = cnTime(d.coupon_end_time), expired = false
   if (endT === null) $('countdown').classList.add('hide')
@@ -304,6 +308,8 @@ padding:11px 18px;border-radius:999px;z-index:50;opacity:0;pointer-events:none;t
     $('ctaBtn').classList.add('copied'); $('ctaBtn').textContent = '✓ 已复制，去打开淘宝'
     setTimeout(function () { if (!expired) { $('ctaBtn').classList.remove('copied'); $('ctaBtn').textContent = '复制口令，打开淘宝领券' } }, 6000)
     toast('口令已复制，打开淘宝就能领券')
+    // iPhone：s.tb.cn 短链是淘宝的通用链接，打开会直接拉起淘宝 App（微信 / QQ 会先问一句「打开第三方应用」）
+    if (isIOS && d.tb_short) setTimeout(function () { location.href = d.tb_short }, 500)
   }
   function copy() {
     if (expired) { toast('优惠券已过期啦'); return }
