@@ -56,6 +56,8 @@ class PostContext:
     keyword: str | None = None
     # AIReview
     review_reason: str = ""
+    # Classify：{"main": 大类, "sub": 品类, "price": 价格, "per_unit": 是不是单价, "by": "关键词"|"AI"|""}
+    goods: dict = field(default_factory=dict)
     # ConvertLinks
     link_count: int = 0                                         # 正文里的链接数（不含店铺链接）
     links: dict[str, LinkLine] = field(default_factory=dict)    # 要发的链接：原链接 → 转链结果，按原文顺序

@@ -90,7 +90,7 @@ const FIELD_NAMES = {
   link_mode: '发送形式', send: '发送', max_images: '最多配图数', md_image_width: '图片宽度',
   md_image_max_height: '图片最大高度', ai: 'AI', profiles: '接口', review: '审核', layout: '排版',
   timeout: '超时', temperature: '温度', retries: '重试次数', max_chars: '正文最多字数',
-  storage: '数据保留', records_days: '处理记录保留天数',
+  storage: '数据保留', records_days: '处理记录保留天数', classify: '商品分类', ai_profile: 'AI 接口',
 }
 
 export function errorText(e) {

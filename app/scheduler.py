@@ -60,6 +60,9 @@ class Scheduler:
                 "code": outcome.code or outcome.kind, "reason": outcome.reason, "detail": outcome.detail,
                 "raw": (outcome.raw or item.text or "")[:6000], "text": outcome.text,
                 "links": outcome.link_details, "events": outcome.events,
+                "goods_main": outcome.goods.get("main"), "goods_sub": outcome.goods.get("sub"),
+                "price": outcome.goods.get("price"), "price_per_unit": 1 if outcome.goods.get("per_unit") else 0,
+                "classify_by": outcome.goods.get("by"),
             }, keep_days=settings.storage.records_days)
         except Exception as e:  # noqa: BLE001
             log(f"{item.ref} 处理记录写入 data.db 失败: {type(e).__name__}: {e}")

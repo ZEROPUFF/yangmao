@@ -4,6 +4,7 @@ from .aff_filter import AffFilter
 from .ai_review import AIReview
 from .convert_links import ConvertLinks
 from .dedupe import Dedupe
+from .classify import Classify
 from .layout import Layout
 from .match_rules import MatchRules
 from .normalize import Normalize
@@ -15,6 +16,6 @@ from .roundup import Roundup
 from .send import SendToGroup
 
 __all__ = [
-    "AffFilter", "AIReview", "ConvertLinks", "Dedupe", "Layout", "MatchRules", "Normalize", "PostImages", "QualityGate",
+    "AffFilter", "AIReview", "Classify", "ConvertLinks", "Dedupe", "Layout", "MatchRules", "Normalize", "PostImages", "QualityGate",
     "Render", "RequireTarget", "Roundup", "SendToGroup",
 ]

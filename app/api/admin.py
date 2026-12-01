@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import ValidationError
 
 from .. import shots
+from ..stats import build_stats
 from ..integrations.ai import chat
 from ..integrations.convert import convert_one
 from ..log import clear_logs, log, read_logs
@@ -225,6 +226,12 @@ async def db_summary(request: Request):
     store = svc.store
     return {**store.db_summary(), "cursors_list": store.list_cursors(),
             "records_days": svc.config.get().storage.records_days}
+
+
+@router.get("/api/stats")
+async def stats_api(request: Request, days: int = 7):
+    days = 1 if days <= 1 else min(days, 30)
+    return {**build_stats(get_svc(request).store, days), "labels": OUTCOME_LABELS}
 
 
 @router.get("/api/db/posts")

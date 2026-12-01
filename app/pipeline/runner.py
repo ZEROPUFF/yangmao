@@ -6,7 +6,7 @@ from ..integrations.convert import platform_of
 from ..log import log, trace
 from .context import Halt, PostContext, Skip
 from .steps import (
-    AffFilter, AIReview, ConvertLinks, Dedupe, Layout, MatchRules, Normalize, PostImages, QualityGate, Render, RequireTarget,
+    AffFilter, AIReview, Classify, ConvertLinks, Dedupe, Layout, MatchRules, Normalize, PostImages, QualityGate, Render, RequireTarget,
     Roundup, SendToGroup,
 )
 
@@ -18,6 +18,7 @@ DEFAULT_STEPS = [
     QualityGate(),    # 纯文字、太单薄的不发
     Dedupe(),         # 和最近发过的标题相似就不发
     AIReview(),       # AI 审核（按规则开关；放在转链前，被拒的不浪费转链调用）
+    Classify(),       # 商品分类和价格（统计面板用；关键词认不出才问 AI）
     PostImages(),     # 取原帖正文和图片（只对要发的线报请求原帖页面；列表里的正文没换行，链接会粘字）
     ConvertLinks(),   # 转链 + 商品图
     Roundup(),        # 合集判定
@@ -41,6 +42,7 @@ class Outcome:
     link_details: list = field(default_factory=list)   # 所有要发的链接：原链接、平台、推广链接、成没成
     events: list = field(default_factory=list)         # 处理期间写的日志 [[时间戳, 内容], ...]
     raw: str = ""                                       # 原文（读到原帖正文的话是原帖正文）
+    goods: dict = field(default_factory=dict)          # 商品分类和价格，见 PostContext.goods
 
 
 class Pipeline:
@@ -54,6 +56,7 @@ class Pipeline:
         outcome.events = events
         outcome.link_details = self._link_details(ctx)
         outcome.raw = ctx.item.text or ""
+        outcome.goods = dict(ctx.goods)
         return outcome
 
     async def _run(self, ctx, svc):

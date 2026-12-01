@@ -424,6 +424,13 @@ class AIConfig(_Model):
     layout: AILayoutConfig = Field(default_factory=AILayoutConfig)
 
 
+class ClassifyConfig(_Model):
+    """商品分类（统计面板、汇总按它分组）。先按关键词表认（app/pipeline/classify.py），认不出再问 AI。"""
+    enabled: bool = True
+    ai: bool = True            # 关键词认不出时问 AI
+    ai_profile: str = "zhipu"  # 用哪套 AI 接口（建议用免费的智谱 glm-4-flash）
+
+
 class StorageConfig(_Model):
     """data.db 里的处理记录保留多久。"""
     records_days: int = Field(30, ge=1, le=365)   # 每条线报的处理记录（数据页「处理记录」）保留天数
@@ -440,6 +447,7 @@ class Settings(_Model):
     ai: AIConfig = Field(default_factory=AIConfig)
     text_replace: TextReplaceConfig = Field(default_factory=TextReplaceConfig)   # 变体还原 / 发出前替换
     storage: StorageConfig = Field(default_factory=StorageConfig)               # 处理记录保留多久
+    classify: ClassifyConfig = Field(default_factory=ClassifyConfig)            # 商品分类
 
 
 class ConfigError(Exception):

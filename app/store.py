@@ -17,7 +17,10 @@ from .paths import DB_PATH, LEGACY_SEEN_PATH
 
 
 POST_FIELDS = ("source", "source_id", "title", "url", "category", "rule", "kind", "code", "reason", "detail",
-               "raw", "text", "links", "events")
+               "raw", "text", "links", "events", "goods_main", "goods_sub", "price", "price_per_unit", "classify_by")
+# posts 表后来加的列：旧库启动时自动补上
+_POST_EXTRA_COLUMNS = {"goods_main": "TEXT", "goods_sub": "TEXT", "price": "REAL", "price_per_unit": "INTEGER",
+                       "classify_by": "TEXT"}
 
 
 class Store:
@@ -44,6 +47,10 @@ class Store:
             " UNIQUE (source, source_id))"
         )
         self._db.execute("CREATE INDEX IF NOT EXISTS posts_updated_idx ON posts (updated_at)")
+        have = {r[1] for r in self._db.execute("PRAGMA table_info(posts)")}
+        for col, typ in _POST_EXTRA_COLUMNS.items():
+            if col not in have:
+                self._db.execute(f"ALTER TABLE posts ADD COLUMN {col} {typ}")
         self._db.commit()
         self._last_cleanup = 0
         self._migrate_legacy_seen()
@@ -137,6 +144,29 @@ class Store:
             d["links"] = json.loads(d["links"] or "[]")
             out.append(d)
         return out, total, codes
+
+    def sent_for_stats(self, since):
+        """统计面板用：since 之后发出去的线报 [{title, rule, at, goods_main, goods_sub, price, per_unit}]。
+        以处理记录为准；处理记录里没有的（升级前发的，只在发送记录里）也算上，分类字段为空，由调用方按关键词补。"""
+        with self._lock:
+            posts = self._db.execute(
+                "SELECT source, source_id, title, rule, updated_at, goods_main, goods_sub, price, price_per_unit"
+                " FROM posts WHERE code = 'sent' AND updated_at >= ?", (since,)).fetchall()
+            sent = self._db.execute(
+                "SELECT source, source_id, title, rule, sent_at FROM sent WHERE sent_at >= ?", (since,)).fetchall()
+            codes = dict(self._db.execute(
+                "SELECT code, COUNT(*) FROM posts WHERE updated_at >= ? GROUP BY code", (since,)).fetchall())
+        out, seen = [], set()
+        for src, sid, title, rule, at, main, sub, price, per in posts:
+            seen.add((src, sid))
+            out.append({"title": title, "rule": rule, "at": at, "goods_main": main, "goods_sub": sub,
+                        "price": price, "per_unit": bool(per)})
+        for src, sid, title, rule, at in sent:
+            if (src, sid) not in seen:
+                seen.add((src, sid))
+                out.append({"title": title, "rule": rule, "at": at, "goods_main": None, "goods_sub": None,
+                            "price": None, "per_unit": False})
+        return out, codes
 
     def get_post(self, post_id):
         with self._lock:

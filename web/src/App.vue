@@ -12,9 +12,11 @@ import Connect from './pages/Connect.vue'
 import Logs from './pages/Logs.vue'
 import Data from './pages/Data.vue'
 import Shots from './pages/Shots.vue'
+import Stats from './pages/Stats.vue'
 
 const tabs = [
   { id: 'home', name: '概览', comp: Home },
+  { id: 'stats', name: '统计', comp: Stats },
   { id: 'rules', name: '规则', comp: Rules },
   { id: 'ai', name: 'AI', comp: Ai },
   { id: 'process', name: '消息处理', comp: Process },
