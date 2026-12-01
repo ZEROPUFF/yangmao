@@ -26,6 +26,7 @@ class Halt:
 # 管理台显示用：处理结果代号 → 中文
 OUTCOME_LABELS = {
     "sent": "已发送",
+    "queued": "进汇总",
     "no_rule": "未命中规则",
     "text_only": "纯文字跳过",
     "thin": "内容太单薄",
@@ -58,6 +59,8 @@ class PostContext:
     review_reason: str = ""
     # Classify：{"main": 大类, "sub": 品类, "price": 价格, "per_unit": 是不是单价, "by": "关键词"|"AI"|""}
     goods: dict = field(default_factory=dict)
+    # Enqueue：汇总模式下攒起来时给的编号
+    digest_code: str = ""
     # ConvertLinks
     link_count: int = 0                                         # 正文里的链接数（不含店铺链接）
     links: dict[str, LinkLine] = field(default_factory=dict)    # 要发的链接：原链接 → 转链结果，按原文顺序

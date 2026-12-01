@@ -11,7 +11,7 @@ const n = (...codes) => codes.reduce((a, c) => a + ((st.counters || {})[c] || 0)
 
 // 记录筛选：处理流程里的数字和上面的标签共用
 const GROUPS = {
-  all: null, sent: ['sent'], filtered: ['text_only', 'thin', 'roundup', 'aff'], duplicate: ['duplicate'],
+  all: null, sent: ['sent', 'queued'], filtered: ['text_only', 'thin', 'roundup', 'aff'], duplicate: ['duplicate'],
   ai: ['ai_reject', 'ai_error'], problem: ['no_target', 'send_failed'],
 }
 const flow = computed(() => [
@@ -20,7 +20,7 @@ const flow = computed(() => [
   { id: 'filtered', label: '内容过滤掉', n: n(...GROUPS.filtered) },
   { id: 'duplicate', label: '重复跳过', n: n('duplicate'), cls: 'warn' },
   { id: 'ai', label: 'AI 拒绝', n: n('ai_reject', 'ai_error'), cls: 'warn' },
-  { id: 'sent', label: '已发送', n: n('sent'), cls: 'ok' },
+  { id: 'sent', label: n('queued') ? '已发送 / 进汇总' : '已发送', n: n('sent', 'queued'), cls: 'ok' },
   { id: 'problem', label: '发送失败/未捕获群', n: n(...GROUPS.problem), cls: n(...GROUPS.problem) ? 'bad' : '' },
 ])
 const recFilters = [

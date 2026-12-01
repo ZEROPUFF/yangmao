@@ -347,7 +347,9 @@ class QQConfig(_Model):
     """QQ 官方机器人。group_openid 由群事件自动捕获，不用手填。"""
     app_id: str = ""
     app_secret: str = ""
-    group_openid: str = ""
+    group_openid: str = ""   # 发线报（实时 / 汇总）的群；第一次捕获到的群
+    # 聊天群：机器人被拉进的其他群。群友在这里 @机器人 发编号取链接，线报不往这里发
+    chat_groups: list[str] = Field(default_factory=list)
 
 
 class ServerConfig(_Model):
@@ -415,6 +417,28 @@ class SendConfig(_Model):
     max_images: int = 3
     md_image_width: int = 150        # Markdown 里每张图的显示宽度（px），高度按原图比例
     md_image_max_height: int = 200   # 显示高度上限（px），长图会按这个再缩小
+    # realtime = 每条线报单独发；digest = 定时发汇总（时效性强的照样实时发），群友 @机器人 发编号取链接
+    mode: Literal["realtime", "digest"] = "realtime"
+    digest: "DigestConfig" = Field(default_factory=lambda: DigestConfig())
+
+
+DEFAULT_URGENT_KEYWORDS = ["0点", "零点", "整点", "限量", "手慢", "速度", "速领", "速冲", "秒杀", "bug", "BUG"]
+
+
+class DigestConfig(_Model):
+    """汇总模式。线报先攒着，每 interval_minutes 分钟（按整点对齐，例如 :00 和 :30）发一条汇总，
+    每条一行：编号、标题、价格，按商品类别分组。群友 @机器人 发编号，机器人回复这一条的步骤和链接（这时才转链）。"""
+    interval_minutes: int = Field(30, ge=5, le=240)
+    # 这些大类、或标题里有这些词的，不进汇总，直接实时发
+    urgent_categories: list[str] = Field(default_factory=lambda: ["羊毛福利"])
+    urgent_keywords: list[str] = Field(default_factory=lambda: list(DEFAULT_URGENT_KEYWORDS))
+    max_lines: int = Field(40, ge=5, le=200)   # 一条汇总最多列几条，多出来的只写「还有 N 条」
+    keep_hours: int = Field(24, ge=1, le=72)   # 编号多久内能取链接
+    # 汇总最后一行，{code} 换成这一批的第一个编号
+    footer: str = "想要哪条：进「线报群 · 羊毛茶水间」（群号 1138447334）@我 发编号，例如 {code}"
+
+
+SendConfig.model_rebuild()
 
 
 class AIConfig(_Model):

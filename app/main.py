@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from .api.admin import router as admin_router
+from .digest import DigestSender
 from .log import log
 from .paths import ADMIN_DIST_DIR
 from .pipeline import Pipeline
@@ -36,9 +37,11 @@ def create_app(config: ConfigStore) -> FastAPI:
             tokens=tokens, qq=QQClient(http, tokens), sources={src.id: src for src in sources},
         )
         scheduler = Scheduler(svc, Pipeline(), sources)
+        digest = DigestSender(svc)
         app.state.svc = svc
         app.state.scheduler = scheduler
-        tasks = [asyncio.create_task(run_gateway(svc, tokens)), *scheduler.start()]
+        app.state.digest = digest
+        tasks = [asyncio.create_task(run_gateway(svc, tokens)), asyncio.create_task(digest.run()), *scheduler.start()]
         try:
             yield
         finally:

@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import ValidationError
 
 from .. import shots
+from ..digest import compose_digest
 from ..stats import build_stats
 from ..integrations.ai import chat
 from ..integrations.convert import convert_one
@@ -226,6 +227,30 @@ async def db_summary(request: Request):
     store = svc.store
     return {**store.db_summary(), "cursors_list": store.list_cursors(),
             "records_days": svc.config.get().storage.records_days}
+
+
+@router.get("/api/digest")
+async def digest_status(request: Request):
+    """汇总：攒着还没发的、最近 24 小时的（含编号、被要了几次）、下一次汇总的预览。"""
+    svc = get_svc(request)
+    s = svc.config.get()
+    pending = svc.store.pending_digest()
+    recent = svc.store.recent_digest(time.time() - 86400)
+    preview = compose_digest(s, pending, pending[0]["created_at"], time.time())[0] if pending else ""
+    keep = ("id", "code", "title", "goods_main", "goods_sub", "price", "per_unit", "created_at", "digest_at", "requests")
+    return {
+        "mode": s.send.mode, "pending": len(pending), "preview": preview,
+        "recent": [{k: r[k] for k in keep} for r in recent[:300]],
+        "chat_groups": s.qq.chat_groups, "group_openid": s.qq.group_openid,
+    }
+
+
+@router.post("/api/digest/send-now")
+async def digest_send_now(request: Request):
+    ok, n = await request.app.state.digest.send_now()
+    if not n:
+        return {"ok": False, "error": "没有攒着的线报"}
+    return {"ok": ok, "count": n, "error": "" if ok else "发送失败，看日志"}
 
 
 @router.get("/api/stats")

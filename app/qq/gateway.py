@@ -1,10 +1,11 @@
-"""WebSocket 网关：保持机器人在线，并从群事件里捕获 group_openid。"""
+"""WebSocket 网关：保持机器人在线，从群事件里捕获群（发线报的群 / 聊天群），处理群友 @机器人 的消息。"""
 
 import asyncio
 import json
 
 import websockets
 
+from ..digest import handle_at_message
 from ..log import log
 from .api import BASE, request_json
 
@@ -65,6 +66,21 @@ async def run_gateway(svc, tokens):
             backoff = min(backoff * 2, 60)
 
 
+_tasks = set()
+
+
+def remember_group(svc, group_openid, event_type):
+    """第一个捕获到的群是发线报的群（qq.group_openid）；之后再捕获到的别的群记成聊天群，线报不往那里发。
+    以前的版本会把发线报的群换成最新捕获的群，拉进聊天群后线报就跑过去了。"""
+    q = svc.config.get().qq
+    if not q.group_openid:
+        svc.config.update(lambda data: data["qq"].update(group_openid=group_openid))
+        log(f"已捕获发线报的群: {group_openid}（事件 {event_type}）")
+    elif group_openid != q.group_openid and group_openid not in q.chat_groups:
+        svc.config.update(lambda data: data["qq"].update(chat_groups=[*q.chat_groups, group_openid]))
+        log(f"已捕获聊天群: {group_openid}（事件 {event_type}），群友在这里 @机器人 发编号取链接；线报不往这里发")
+
+
 async def on_dispatch(svc, event_type, d):
     if event_type == "READY":
         svc.state.ws_online = True
@@ -75,11 +91,12 @@ async def on_dispatch(svc, event_type, d):
         group_openid = d.get("group_openid", "")
         if not group_openid:
             return
-        if svc.config.get().qq.group_openid != group_openid:
-            svc.config.update(lambda data: data["qq"].update(group_openid=group_openid))
-            log(f"已捕获并保存 group_openid: {group_openid}（事件 {event_type}）")
-        else:
-            log(f"群事件 {event_type}，group_openid 已记录")
+        remember_group(svc, group_openid, event_type)
+        if event_type == "GROUP_AT_MESSAGE_CREATE":
+            # 转链、排版要几秒，放到后台做，不卡住网关（心跳、收别的消息）
+            task = asyncio.create_task(handle_at_message(svc, d))
+            _tasks.add(task)
+            task.add_done_callback(_tasks.discard)
         return
     if event_type:
         log(f"事件 {event_type}")

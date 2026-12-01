@@ -79,6 +79,19 @@ class QQClient:
             "POST", f"/v2/groups/{group_openid}/messages", {"content": text, "msg_type": 0}
         )
 
+    async def reply_text(self, group_openid, msg_id, seq, text):
+        """被动回复：回复群友 @机器人 的那条消息（带 msg_id，几分钟内有效）。同一条消息回复多次时 seq 递增。"""
+        return await self._call(
+            "POST", f"/v2/groups/{group_openid}/messages",
+            {"content": text, "msg_type": 0, "msg_id": msg_id, "msg_seq": seq},
+        )
+
+    async def reply_markdown(self, group_openid, msg_id, seq, content):
+        return await self._call(
+            "POST", f"/v2/groups/{group_openid}/messages",
+            {"msg_type": 2, "markdown": {"content": content}, "msg_id": msg_id, "msg_seq": seq},
+        )
+
     async def send_image(self, group_openid, image_url, label="商品图"):
         """发一张图片：先上传拿 file_info，再发富媒体消息。"""
         status, data, file_info = await self._upload_image(group_openid, image_url)

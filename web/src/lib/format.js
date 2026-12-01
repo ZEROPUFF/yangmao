@@ -21,7 +21,7 @@ export const fmtTime = (t) => t ? new Date(t * 1000).toLocaleString() : '—'
 export const shortReason = (s) => String(s || '').replace(/^线报 \S+?#\d+\s*/, '').replace(/^「[^」]*」/, '')
 
 export const codeCls = (c) =>
-  c === 'sent' ? 'ok'
+  c === 'sent' || c === 'queued' ? 'ok'
     : ['ai_reject', 'duplicate'].includes(c) ? 'warn'
       : ['no_target', 'send_failed', 'ai_error'].includes(c) ? 'bad' : ''
 

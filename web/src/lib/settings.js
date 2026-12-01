@@ -48,6 +48,8 @@ export function toUI(s) {
   u._affParams = (s.filter.aff.url_params || []).join('，')
   u._affUrl = (s.filter.aff.url_patterns || []).join('\n')
   u._affText = (s.filter.aff.text_patterns || []).join('\n')
+  u._urgentCats = joinList(s.send.digest.urgent_categories)
+  u._urgentKw = joinList(s.send.digest.urgent_keywords)
   return u
 }
 
@@ -77,6 +79,8 @@ export function fromUI(u) {
   s.filter.aff.url_params = splitList(u._affParams)
   s.filter.aff.url_patterns = lines(u._affUrl)
   s.filter.aff.text_patterns = lines(u._affText)
+  s.send.digest.urgent_categories = splitList(u._urgentCats)
+  s.send.digest.urgent_keywords = splitList(u._urgentKw)
   return s
 }
 
@@ -90,6 +94,7 @@ const FIELD_NAMES = {
   link_mode: '发送形式', send: '发送', max_images: '最多配图数', md_image_width: '图片宽度',
   md_image_max_height: '图片最大高度', ai: 'AI', profiles: '接口', review: '审核', layout: '排版',
   timeout: '超时', temperature: '温度', retries: '重试次数', max_chars: '正文最多字数',
+  digest: '汇总', interval_minutes: '汇总间隔', max_lines: '最多列几条', keep_hours: '编号有效时间',
   storage: '数据保留', records_days: '处理记录保留天数', classify: '商品分类', ai_profile: 'AI 接口',
 }
 

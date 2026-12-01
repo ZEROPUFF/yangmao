@@ -1,6 +1,6 @@
 <!-- 消息处理页：按处理顺序分成几个标签页，一次只看一块 -->
 <script setup>
-import { ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import KvTable from '@/components/KvTable.vue'
 import Num from '@/components/Num.vue'
 import Opt from '@/components/Opt.vue'
@@ -8,9 +8,27 @@ import PageHead from '@/components/PageHead.vue'
 import Seg from '@/components/Seg.vue'
 import Switch from '@/components/Switch.vue'
 import { splitList } from '@/lib/settings.js'
-import { defaults, ui } from '@/store.js'
+import { api } from '@/lib/api.js'
+import { defaults, toast, ui } from '@/store.js'
 
+const props = defineProps({ active: Boolean })
 const tab = ref('filter')
+
+// 汇总模式：攒着的条数、下一次汇总预览、最近的编号
+const dg = reactive({ pending: 0, preview: '', recent: [], chat_groups: [], group_openid: '' })
+const sendingDigest = ref(false)
+async function loadDigest() {
+  const { data, status } = await api('GET', '/api/digest')
+  if (status === 200) Object.assign(dg, data)
+}
+async function sendDigestNow() {
+  sendingDigest.value = true
+  const { data } = await api('POST', '/api/digest/send-now')
+  sendingDigest.value = false
+  toast(data.ok ? '已发出 ' + data.count + ' 条的汇总' : '没发出去：' + (data.error || ''))
+  loadDigest()
+}
+watch(() => props.active && tab.value === 'digest', v => { if (v) loadDigest() })
 </script>
 
 <template>
@@ -136,6 +154,67 @@ const tab = ref('filter')
           </el-form>
         </el-tab-pane>
 
+        <el-tab-pane name="digest">
+          <template #label>汇总模式<span class="dot" :class="{ ok: ui.send.mode === 'digest' }" style="margin:0 0 0 6px"></span></template>
+          <Opt title="发送方式">
+            <template #desc>
+              <template v-if="ui.send.mode === 'digest'">不急的线报先攒着，定时发一条汇总（编号、标题、价格，按类别分组）；群友在聊天群 @机器人 发编号，机器人回复步骤和链接，这时才转链。时效性强的照样马上发</template>
+              <template v-else>每条线报单独发，马上转链</template>
+            </template>
+            <Seg v-model="ui.send.mode" :options="[['realtime', '实时'], ['digest', '汇总']]" />
+          </Opt>
+          <div :class="{ dim: ui.send.mode !== 'digest' }">
+            <Opt title="多久发一次汇总" desc="按整点对齐，例如 30 分钟就是每个 :00 和 :30 发；这段时间没新线报就不发" unit="分钟">
+              <Num v-model="ui.send.digest.interval_minutes" :min="5" :max="240" />
+            </Opt>
+            <Opt title="一条汇总最多列几条" desc="多出来的只写「还有 N 条」，编号照样能取" unit="条">
+              <Num v-model="ui.send.digest.max_lines" :min="5" :max="200" />
+            </Opt>
+            <Opt title="编号有效时间" desc="超过这个时间再来要，回复「已过期」。编号每天 0 点从 A01 重新开始" unit="小时">
+              <Num v-model="ui.send.digest.keep_hours" :min="1" :max="72" />
+            </Opt>
+            <el-form label-position="top" style="margin-top:8px">
+              <div class="grid">
+                <el-form-item label="这些类别直接实时发（商品大类，逗号分隔）">
+                  <el-input v-model="ui._urgentCats" placeholder="羊毛福利" />
+                </el-form-item>
+                <el-form-item label="标题里有这些词也直接实时发（逗号分隔）">
+                  <el-input v-model="ui._urgentKw" />
+                </el-form-item>
+              </div>
+              <el-form-item label="汇总最后一行（{code} 会换成这一批的第一个编号）">
+                <el-input v-model="ui.send.digest.footer" />
+              </el-form-item>
+            </el-form>
+          </div>
+
+          <div class="digest-box">
+            <div class="row" style="margin-bottom:8px">
+              <b>攒着还没发的：{{ dg.pending }} 条</b>
+              <span class="grow"></span>
+              <el-button size="small" @click="loadDigest">刷新</el-button>
+              <el-button size="small" type="primary" :disabled="!dg.pending" :loading="sendingDigest" @click="sendDigestNow">立即发一次汇总</el-button>
+            </div>
+            <pre class="d-pre" v-if="dg.preview">{{ dg.preview }}</pre>
+            <div class="hint">
+              发线报的群：<code>{{ dg.group_openid || '未捕获' }}</code>；
+              聊天群：<template v-if="dg.chat_groups.length"><code v-for="g in dg.chat_groups" :key="g" style="margin-right:6px">{{ g }}</code></template>
+              <template v-else>还没有（把机器人拉进聊天群，在群里 @ 它一次就会记下）</template>
+            </div>
+            <el-table v-if="dg.recent.length" :data="dg.recent" size="small" stripe height="260px" style="margin-top:8px">
+              <el-table-column prop="code" label="编号" width="64" />
+              <el-table-column prop="title" label="标题" min-width="240" show-overflow-tooltip />
+              <el-table-column label="类别" width="140">
+                <template #default="{ row }">{{ row.goods_main }}<span class="hint" v-if="row.goods_sub && row.goods_sub !== row.goods_main"> / {{ row.goods_sub }}</span></template>
+              </el-table-column>
+              <el-table-column label="进汇总" width="80">
+                <template #default="{ row }">{{ row.digest_at ? new Date(row.digest_at * 1000).toLocaleTimeString().slice(0, 5) : '待发' }}</template>
+              </el-table-column>
+              <el-table-column prop="requests" label="被要" width="56" />
+            </el-table>
+          </div>
+        </el-tab-pane>
+
         <el-tab-pane label="文字替换" name="replace">
           <div class="grid kv-grid">
             <KvTable v-model="ui._norm" :defaults="defaults.normalize_map" key-hint="原帖写法" value-hint="还原成（可留空=删除）">
@@ -153,3 +232,8 @@ const tab = ref('filter')
     </div>
   </section>
 </template>
+
+<style scoped>
+.digest-box { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line) }
+.d-pre { white-space: pre-wrap; word-break: break-all; background: var(--el-fill-color-light); padding: 8px 10px; border-radius: 6px; font-size: 12px; margin: 0 0 8px; max-height: 260px; overflow: auto }
+</style>

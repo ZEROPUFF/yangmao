@@ -51,6 +51,16 @@ class Store:
         for col, typ in _POST_EXTRA_COLUMNS.items():
             if col not in have:
                 self._db.execute(f"ALTER TABLE posts ADD COLUMN {col} {typ}")
+        # 汇总模式下攒着的线报：编号（A01…）、发汇总的时间、群友来要时转好的消息（缓存）
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS digest ("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, day TEXT NOT NULL,"
+            " source TEXT NOT NULL, source_id TEXT NOT NULL, title TEXT NOT NULL, text TEXT, url TEXT, images TEXT,"
+            " rule TEXT, label TEXT, goods_main TEXT, goods_sub TEXT, price REAL, price_per_unit INTEGER,"
+            " created_at REAL NOT NULL, digest_at REAL, reply_text TEXT, reply_md TEXT, reply_at REAL,"
+            " requests INTEGER NOT NULL DEFAULT 0)"
+        )
+        self._db.execute("CREATE INDEX IF NOT EXISTS digest_code_idx ON digest (code, created_at)")
         self._db.commit()
         self._last_cleanup = 0
         self._migrate_legacy_seen()
@@ -145,13 +155,84 @@ class Store:
             out.append(d)
         return out, total, codes
 
+    # ---- 汇总 ----
+
+    @staticmethod
+    def _code(n):
+        """当天第 n 条（从 0 开始）的编号：A01…A99，B01…B99……"""
+        return chr(ord("A") + (n // 99) % 26) + f"{n % 99 + 1:02d}"
+
+    def add_digest(self, rec):
+        """攒一条线报，返回编号。编号每天 0 点从 A01 重新开始。"""
+        now = time.time()
+        day = time.strftime("%Y-%m-%d", time.localtime(now))
+        with self._lock:
+            n = self._db.execute("SELECT COUNT(*) FROM digest WHERE day = ?", (day,)).fetchone()[0]
+            code = self._code(n)
+            self._db.execute(
+                "INSERT INTO digest (code, day, source, source_id, title, text, url, images, rule, label,"
+                " goods_main, goods_sub, price, price_per_unit, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (code, day, rec["source"], str(rec["source_id"]), rec["title"], rec.get("text") or "", rec.get("url"),
+                 json.dumps(rec.get("images") or []), rec.get("rule") or "", rec.get("label") or "",
+                 rec.get("goods_main"), rec.get("goods_sub"), rec.get("price"), 1 if rec.get("per_unit") else 0, now),
+            )
+            # 汇总只看最近 3 天，更早的删掉
+            self._db.execute("DELETE FROM digest WHERE created_at < ?", (now - 3 * 86400,))
+            self._db.commit()
+        return code
+
+    _DIGEST_COLS = ("id", "code", "source", "source_id", "title", "text", "url", "images", "rule", "label",
+                    "goods_main", "goods_sub", "price", "price_per_unit", "created_at", "digest_at",
+                    "reply_text", "reply_md", "reply_at", "requests")
+
+    def _digest_rows(self, where, args):
+        with self._lock:
+            rows = self._db.execute(
+                f"SELECT {', '.join(self._DIGEST_COLS)} FROM digest WHERE {where}", args).fetchall()
+        out = []
+        for r in rows:
+            d = dict(zip(self._DIGEST_COLS, r))
+            d["images"] = json.loads(d["images"] or "[]")
+            d["per_unit"] = bool(d.pop("price_per_unit"))
+            out.append(d)
+        return out
+
+    def pending_digest(self):
+        """还没进过汇总的，按时间先后。"""
+        return self._digest_rows("digest_at IS NULL ORDER BY created_at", ())
+
+    def recent_digest(self, since):
+        return self._digest_rows("created_at >= ? ORDER BY created_at DESC", (since,))
+
+    def find_digest(self, code, since):
+        """按编号找 since 之后最近的一条；没有返回 None。"""
+        rows = self._digest_rows("code = ? AND created_at >= ? ORDER BY created_at DESC LIMIT 1", (code, since))
+        return rows[0] if rows else None
+
+    def mark_digest_sent(self, ids, at=None):
+        at = at or time.time()
+        with self._lock:
+            self._db.executemany("UPDATE digest SET digest_at = ? WHERE id = ?", [(at, i) for i in ids])
+            self._db.commit()
+
+    def save_digest_reply(self, row_id, text, markdown):
+        with self._lock:
+            self._db.execute("UPDATE digest SET reply_text = ?, reply_md = ?, reply_at = ? WHERE id = ?",
+                             (text, markdown, time.time(), row_id))
+            self._db.commit()
+
+    def count_digest_request(self, row_id):
+        with self._lock:
+            self._db.execute("UPDATE digest SET requests = requests + 1 WHERE id = ?", (row_id,))
+            self._db.commit()
+
     def sent_for_stats(self, since):
         """统计面板用：since 之后发出去的线报 [{title, rule, at, goods_main, goods_sub, price, per_unit}]。
         以处理记录为准；处理记录里没有的（升级前发的，只在发送记录里）也算上，分类字段为空，由调用方按关键词补。"""
         with self._lock:
             posts = self._db.execute(
                 "SELECT source, source_id, title, rule, updated_at, goods_main, goods_sub, price, price_per_unit"
-                " FROM posts WHERE code = 'sent' AND updated_at >= ?", (since,)).fetchall()
+                " FROM posts WHERE code IN ('sent', 'queued') AND updated_at >= ?", (since,)).fetchall()
             sent = self._db.execute(
                 "SELECT source, source_id, title, rule, sent_at FROM sent WHERE sent_at >= ?", (since,)).fetchall()
             codes = dict(self._db.execute(
