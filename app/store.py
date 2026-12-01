@@ -61,6 +61,12 @@ class Store:
             " requests INTEGER NOT NULL DEFAULT 0)"
         )
         self._db.execute("CREATE INDEX IF NOT EXISTS digest_code_idx ON digest (code, created_at)")
+        # 机器人见过的群（openid 是 QQ 给的乱码，看不出是哪个群，靠最近一条 @ 消息的内容和时间认）
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS groups ("
+            " openid TEXT PRIMARY KEY, first_at REAL NOT NULL, last_at REAL NOT NULL, last_event TEXT,"
+            " last_text TEXT, last_text_at REAL, events INTEGER NOT NULL DEFAULT 0)"
+        )
         self._db.commit()
         self._last_cleanup = 0
         self._migrate_legacy_seen()
@@ -154,6 +160,28 @@ class Store:
             d["links"] = json.loads(d["links"] or "[]")
             out.append(d)
         return out, total, codes
+
+    # ---- 群 ----
+
+    def touch_group(self, openid, event, text=None):
+        now = time.time()
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO groups (openid, first_at, last_at, last_event, events) VALUES (?, ?, ?, ?, 1)"
+                " ON CONFLICT(openid) DO UPDATE SET last_at = excluded.last_at, last_event = excluded.last_event,"
+                " events = groups.events + 1", (openid, now, now, event))
+            if text is not None:
+                self._db.execute("UPDATE groups SET last_text = ?, last_text_at = ? WHERE openid = ?",
+                                 (text[:60], now, openid))
+            self._db.commit()
+
+    def list_groups(self):
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT openid, first_at, last_at, last_event, last_text, last_text_at, events FROM groups"
+                " ORDER BY first_at").fetchall()
+        keys = ("openid", "first_at", "last_at", "last_event", "last_text", "last_text_at", "events")
+        return [dict(zip(keys, r)) for r in rows]
 
     # ---- 汇总 ----
 

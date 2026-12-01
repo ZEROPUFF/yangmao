@@ -1,4 +1,5 @@
 from ...log import log
+from ...qq.api import explain
 from ..context import Halt, Step
 from .dedupe import record_sent
 
@@ -18,7 +19,8 @@ class SendToGroup(Step):
                 status = None
         if status is None:
             status, resp = await svc.qq.send_post(gid, ctx.text, ctx.images)
-        log(f"{ref} 命中「{ctx.rule.name}/{ctx.keyword}」发送结果: HTTP {status} {resp}")
+        log(f"{ref} 命中「{ctx.rule.name}/{ctx.keyword}」发送结果: HTTP {status} {resp}"
+            + ("" if status in (200, 201) else explain(resp)))
         if status not in (200, 201):
             return Halt(f"{ref} 发送失败，下一轮重试", code="send_failed")
         record_sent(svc.store, ctx)  # 去重要用

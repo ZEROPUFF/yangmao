@@ -128,7 +128,11 @@ def merge_incoming(body: dict, cur: Settings) -> dict:
         if name:
             profiles[name] = p
     ai["profiles"] = profiles
-    _node(data, "qq", create=True)["group_openid"] = cur.qq.group_openid  # 由群事件自动捕获，页面不改
+    # 群由群事件自动捕获、在「群和汇总」页单独改（/api/groups/role），保存整份配置时不动，免得旧页面把新捕获的群盖掉
+    qq = _node(data, "qq", create=True)
+    qq["group_openid"] = cur.qq.group_openid
+    qq["chat_groups"] = list(cur.qq.chat_groups)
+    qq["ignored_groups"] = list(cur.qq.ignored_groups)
     return data
 
 
@@ -243,6 +247,53 @@ async def digest_status(request: Request):
         "recent": [{k: r[k] for k in keep} for r in recent[:300]],
         "chat_groups": s.qq.chat_groups, "group_openid": s.qq.group_openid,
     }
+
+
+@router.get("/api/groups")
+async def groups_list(request: Request):
+    """机器人见过的群和各自的用途：target = 发线报（实时 / 汇总），chat = 聊天群（只回复 @），none = 不用。"""
+    svc = get_svc(request)
+    q = svc.config.get().qq
+    seen = {g["openid"]: g for g in svc.store.list_groups()}
+    for gid in [q.group_openid, *q.chat_groups]:   # 配置里有、但还没记录过事件的（升级前捕获的）
+        if gid and gid not in seen:
+            seen[gid] = {"openid": gid, "first_at": None, "last_at": None, "last_event": "", "last_text": "",
+                         "last_text_at": None, "events": 0}
+    out = []
+    for g in seen.values():
+        role = "target" if g["openid"] == q.group_openid else "chat" if g["openid"] in q.chat_groups else "none"
+        out.append({**g, "role": role})
+    out.sort(key=lambda g: ({"target": 0, "chat": 1, "none": 2}[g["role"]], g["first_at"] or 0))
+    return {"groups": out}
+
+
+@router.post("/api/groups/role")
+async def groups_role(request: Request):
+    """改一个群的用途。设成发线报的群时，原来的发线报群变成「不用」（同一时间只有一个发线报的群）。"""
+    svc = get_svc(request)
+    body = await read_body(request)
+    gid, role = str(body.get("openid") or "").strip(), str(body.get("role") or "")
+    if not gid or role not in ("target", "chat", "none"):
+        return JSONResponse({"ok": False, "error": "参数不对"}, status_code=400)
+
+    def change(data):
+        q = data["qq"]
+        chats = [g for g in q.get("chat_groups") or [] if g != gid]
+        if role == "target":
+            q["group_openid"] = gid
+        elif q.get("group_openid") == gid:
+            q["group_openid"] = ""
+        if role == "chat":
+            chats.append(gid)
+        q["chat_groups"] = chats
+        ignored = [g for g in q.get("ignored_groups") or [] if g != gid]
+        if role == "none":
+            ignored.append(gid)   # 以后再有这个群的事件，也不会自动记成聊天群
+        q["ignored_groups"] = ignored
+
+    svc.config.update(change)
+    log(f"管理台把群 {gid[:10]}… 设为「{ {'target': '发线报', 'chat': '聊天群', 'none': '不用'}[role] }」")
+    return {"ok": True}
 
 
 @router.post("/api/digest/send-now")

@@ -54,6 +54,15 @@ class TokenManager:
             return self._token
 
 
+def explain(resp):
+    """常见发送错误的中文说明，写进日志；认不出返回空字符串。"""
+    code = resp.get("code") if isinstance(resp, dict) else None
+    if code in (40034105, 40034102) or "无权限" in str(resp):
+        return ("（机器人在这个群没有主动发消息的权限：可能群设错了——在「群和汇总」页看看发线报的是不是这个群；"
+                "或者这个群关了机器人的主动消息 / 全员禁言后不让机器人主动发，群主在群设置 › 机器人里打开）")
+    return ""
+
+
 class QQClient:
     def __init__(self, http, tokens):
         self.http = http

@@ -350,6 +350,7 @@ class QQConfig(_Model):
     group_openid: str = ""   # 发线报（实时 / 汇总）的群；第一次捕获到的群
     # 聊天群：机器人被拉进的其他群。群友在这里 @机器人 发编号取链接，线报不往这里发
     chat_groups: list[str] = Field(default_factory=list)
+    ignored_groups: list[str] = Field(default_factory=list)   # 管理台设成「不用」的群，不再自动记成聊天群
 
 
 class ServerConfig(_Model):

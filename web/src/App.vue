@@ -13,18 +13,28 @@ import Logs from './pages/Logs.vue'
 import Data from './pages/Data.vue'
 import Shots from './pages/Shots.vue'
 import Stats from './pages/Stats.vue'
+import Groups from './pages/Groups.vue'
 
-const tabs = [
-  { id: 'home', name: '概览', comp: Home },
-  { id: 'stats', name: '统计', comp: Stats },
-  { id: 'rules', name: '规则', comp: Rules },
-  { id: 'ai', name: 'AI', comp: Ai },
-  { id: 'process', name: '消息处理', comp: Process },
-  { id: 'connect', name: '连接与账号', comp: Connect },
-  { id: 'logs', name: '日志', comp: Logs },
-  { id: 'shots', name: '找图', comp: Shots },
-  { id: 'data', name: '数据', comp: Data },
+// 菜单分三组：看运行情况的、改设置的、额外工具
+const sections = [
+  { name: '运行', tabs: [
+    { id: 'home', name: '概览', comp: Home },
+    { id: 'stats', name: '统计', comp: Stats },
+    { id: 'logs', name: '日志', comp: Logs },
+    { id: 'data', name: '数据', comp: Data },
+  ] },
+  { name: '设置', tabs: [
+    { id: 'rules', name: '规则', comp: Rules },
+    { id: 'process', name: '消息处理', comp: Process },
+    { id: 'groups', name: '群和汇总', comp: Groups },
+    { id: 'ai', name: 'AI', comp: Ai },
+    { id: 'connect', name: '连接与账号', comp: Connect },
+  ] },
+  { name: '工具', tabs: [
+    { id: 'shots', name: '找图', comp: Shots },
+  ] },
 ]
+const tabs = sections.flatMap(s => s.tabs)
 
 // 地址栏 #页面，#rules/2 表示打开规则页并选中第 2 条
 const [hashTab, hashArg] = location.hash.slice(1).split('/')
@@ -64,14 +74,18 @@ onBeforeUnmount(() => {
           <div><b>线报小助手</b><small>QQ 群转发管理台</small></div>
         </div>
         <nav class="nav">
-          <button v-for="t in tabs" :key="t.id" :class="{ on: tab === t.id }" @click="tab = t.id">
-            <span>{{ t.name }}</span>
-            <span class="badge" v-if="t.id === 'home' && warnings.length">{{ warnings.length }}</span>
-          </button>
+          <template v-for="sec in sections" :key="sec.name">
+            <div class="nav-sec">{{ sec.name }}</div>
+            <button v-for="t in sec.tabs" :key="t.id" :class="{ on: tab === t.id }" @click="tab = t.id">
+              <span>{{ t.name }}</span>
+              <span class="badge" v-if="t.id === 'home' && warnings.length">{{ warnings.length }}</span>
+              <span class="tag" v-if="t.id === 'groups' && ui && ui.send.mode === 'digest'">汇总</span>
+            </button>
+          </template>
         </nav>
         <div class="side-foot">
           <div><span class="dot" :class="st.ws_online ? 'ok' : 'bad'"></span>机器人{{ st.ws_online ? '在线' : '离线' }}</div>
-          <div><span class="dot" :class="st.group_openid_set ? 'ok' : 'bad'"></span>目标群{{ st.group_openid_set ? '已捕获' : '未捕获' }}</div>
+          <div><span class="dot" :class="st.group_openid_set ? 'ok' : 'bad'"></span>发线报的群{{ st.group_openid_set ? '已设' : '未捕获' }}</div>
           <div><span class="dot"></span>上次拉取 {{ ago(st.last_poll_at, st.now) }}</div>
         </div>
       </aside>

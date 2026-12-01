@@ -15,6 +15,7 @@ from datetime import datetime
 from types import SimpleNamespace
 
 from .log import log
+from .qq.api import explain
 from .pipeline.classify import UNKNOWN
 from .pipeline.compose import md_escape
 from .pipeline.context import PostContext, Skip
@@ -91,7 +92,8 @@ async def send_digest(svc, rows, start, end):
     if status not in (200, 201):
         log(f"汇总 Markdown 发送失败 HTTP {status} {str(resp)[:200]}，改发纯文字")
         status, resp = await svc.qq.send_text(gid, text)
-    log(f"汇总（{len(rows)} 条，{rows[0]['code']}–{rows[-1]['code']}）发送结果: HTTP {status} {str(resp)[:200]}")
+    log(f"汇总（{len(rows)} 条，{rows[0]['code']}–{rows[-1]['code']}）发到群 {gid[:10]}… 结果: HTTP {status} "
+        f"{str(resp)[:200]}{'' if status in (200, 201) else explain(resp)}")
     if status in (200, 201):
         svc.store.mark_digest_sent([r["id"] for r in rows])
         return True

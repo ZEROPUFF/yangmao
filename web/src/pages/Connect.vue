@@ -70,7 +70,7 @@ const convText = computed(() => {
               </el-form-item>
             </div>
             <el-form-item label="目标群">
-              <el-input readonly :model-value="st.group_openid_set ? '已自动捕获' : '未捕获：把机器人拉进群，在群里 @ 它一次'" />
+              <el-input readonly :model-value="st.group_openid_set ? '已设好，在「群和汇总」页查看和更换' : '未捕获：把机器人拉进群，在群里 @ 它一次'" />
               <div class="hint">改了 AppID / AppSecret 不用重启，下次刷新登录凭证时自动用新的。</div>
             </el-form-item>
           </el-form>
