@@ -98,5 +98,6 @@ class Pipeline:
                 "ok": bool(line.conv.url) if platform else None,
                 "url": line.conv.url or "",
                 "extra": line.conv.extra or "",
+                "commission": line.conv.commission,
             })
         return out

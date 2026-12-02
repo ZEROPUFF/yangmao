@@ -22,9 +22,19 @@ class Conversion:
     is_item: bool = False      # 确认是单品（有商品图或淘口令），用于合集判定
     page: dict | None = None   # 淘宝：领券落地页要用的商品和券信息（见 taobao._page_data）
 
+    @property
+    def commission(self):
+        """佣金说明，例如「3.01%，约 0.18 元/单」；没有返回空字符串。目前只有淘宝有。只在管理台显示。"""
+        p = self.page or {}
+        rate, fee = p.get("commission_rate"), p.get("commission_fee")
+        if not rate and not fee:
+            return ""
+        return "，".join(x for x in (f"{rate}%" if rate else "", f"约 {fee} 元/单" if fee else "") if x)
+
     def api_view(self):
         """管理台「测试转链」用的旧格式：converted 为 False 表示口令模式不输出链接。"""
-        return {"converted": False if self.drop_link else self.url, "image": self.image, "extra": self.extra}
+        return {"converted": False if self.drop_link else self.url, "image": self.image, "extra": self.extra,
+                "commission": self.commission}
 
 
 def platform_of(link):
@@ -78,5 +88,6 @@ async def convert_one(http, s, link, ref=""):
         return Conversion()
     conv.is_item = conv.is_item or bool(conv.image)
     if conv.url:
-        log(f"{head}转链成功: {link} -> " + ("淘口令（口令模式不放链接）" if conv.drop_link else conv.url))
+        log(f"{head}转链成功: {link} -> " + ("淘口令（口令模式不放链接）" if conv.drop_link else conv.url)
+            + (f"，佣金 {conv.commission}" if conv.commission else ""))
     return conv

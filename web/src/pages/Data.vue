@@ -202,7 +202,8 @@ watch(() => props.active, v => { if (v) reload() }, { immediate: true })
           <el-tag size="small" effect="plain" :type="l.ok === null ? 'info' : l.ok ? 'success' : 'danger'">
             {{ (PLATFORM[l.platform] || '其他') + (l.ok === null ? ' 原样' : l.ok ? ' 已转' : ' 没转成') }}</el-tag>
           <div class="mono">{{ l.original }}<template v-if="l.url"><br>→ {{ l.url }}</template>
-            <template v-if="l.extra"><br>{{ l.extra }}</template></div>
+            <template v-if="l.extra"><br>{{ l.extra }}</template>
+            <template v-if="l.commission"><br><b style="color:var(--accent)">佣金 {{ l.commission }}</b></template></div>
         </div>
 
         <div class="d-h">处理过程（{{ detail.events.length }}）</div>

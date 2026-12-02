@@ -132,6 +132,7 @@ const convText = computed(() => {
           </div>
           <el-alert v-if="conv" :type="conv.error ? 'error' : 'info'" :closable="false" :title="convText" style="margin-bottom:12px">
             <div v-if="conv.extra">{{ conv.extra }}</div>
+            <div v-if="conv.commission"><b>佣金 {{ conv.commission }}</b>（只在这里看，不会发到群里）</div>
             <img v-if="conv.image" :src="conv.image" style="max-width:160px;border-radius:8px;margin-top:8px">
           </el-alert>
 

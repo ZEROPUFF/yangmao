@@ -77,6 +77,9 @@ def _page_data(c, url):
         "shop": c.get("shop_title") or c.get("nick") or "",
         "token": c.get("tkl") or "",
         "url": url or "",
+        # 佣金（只在管理台看，不发到群里；Worker 不存这两项）
+        "commission_rate": str(c.get("tkrate3") or ""),   # 佣金比例 %
+        "commission_fee": str(c.get("tkfee3") or ""),     # 预估每单佣金（元），按券后价算
         # s.tb.cn 短链：iPhone 上打开会直接拉起淘宝 App（iOS 通用链接），落地页复制口令后自动打开它
         "tb_short": c.get("shorturl2") or "",
     }
