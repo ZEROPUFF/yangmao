@@ -3,6 +3,7 @@
 import { computed, ref, watch } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import Card from '@/components/Card.vue'
+import Hint from '@/components/Hint.vue'
 import PageHead from '@/components/PageHead.vue'
 import { api } from '@/lib/api.js'
 import { toast } from '@/store.js'
@@ -91,7 +92,10 @@ watch(() => props.active, v => { if (v) load() }, { immediate: true })
         </Card>
 
         <Card :title="mainSel ? mainSel + ' 的品类' : '品类'" :sub="subs.length + ' 个，展开看标题'" no-body>
-          <template #actions><el-button v-if="mainSel" link type="primary" @click="mainSel = ''">看全部</el-button></template>
+          <template #actions>
+            <Hint placement="left">单价从标题里的规格算（按件、每 100ml；只有重量的不算），同一品类按出现最多的单位比；算不准的标题不计入。</Hint>
+            <el-button v-if="mainSel" link type="primary" @click="mainSel = ''">看全部</el-button>
+          </template>
           <el-table :data="subs" size="small" height="100%" stripe empty-text="没有记录">
             <el-table-column type="expand">
               <template #default="{ row }">
@@ -123,7 +127,6 @@ watch(() => props.active, v => { if (v) load() }, { immediate: true })
               </template>
             </el-table-column>
           </el-table>
-          <div class="hint" style="margin:6px 12px 10px">单价从标题里的规格算（按件、每 100ml；只有重量的不算），同一品类按出现最多的单位比；算不准的标题不计入</div>
         </Card>
 
         <Card title="价格分布" sub="商品的到手价（不含单价）" no-body>

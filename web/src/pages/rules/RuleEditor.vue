@@ -3,6 +3,7 @@
 import { ref } from 'vue'
 import { Delete } from '@element-plus/icons-vue'
 import Chips from '@/components/Chips.vue'
+import Hint from '@/components/Hint.vue'
 import Seg from '@/components/Seg.vue'
 import Switch from '@/components/Switch.vue'
 import { splitList } from '@/lib/settings.js'
@@ -80,9 +81,9 @@ const tab = ref('match')
                 <el-option v-for="p in ui._profiles" :key="p._id" :value="p.name" :label="p.name" />
               </el-select>
             </el-form-item>
-            <el-form-item label="审核标准">
+            <el-form-item>
+              <template #label><span class="lbl-row">审核标准<Hint>写清楚什么样的通过、什么样的不通过。程序会自动要求 AI 按固定格式回答，不用写格式要求。</Hint></span></template>
               <el-input type="textarea" v-model="r.ai_review.prompt" :rows="9" :placeholder="'留空用默认审核标准：' + ui.ai.review.prompt" />
-              <div class="hint">写清楚什么样的通过、什么样的不通过。程序会自动要求 AI 按固定格式回答，不用写格式要求。</div>
             </el-form-item>
           </template>
         </el-form>

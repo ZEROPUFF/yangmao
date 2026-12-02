@@ -2,6 +2,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
+import Hint from '@/components/Hint.vue'
 import Num from '@/components/Num.vue'
 import PageHead from '@/components/PageHead.vue'
 import Switch from '@/components/Switch.vue'
@@ -88,20 +89,21 @@ async function remove(i) {
                   <el-option v-for="n in profileNames" :key="n" :label="n" :value="n" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="兜底接口">
+              <el-form-item>
+                <template #label><span class="lbl-row">兜底接口<Hint>主接口出错、超时或结果不合格时，用这套再排一次；都不行才按原文顺序排。</Hint></span></template>
                 <el-select v-model="ui.ai.layout.fallback_profile" placeholder="不兜底" clearable :value-on-clear="''">
                   <el-option v-for="n in profileNames" :key="n" :label="n" :value="n" :disabled="n === ui.ai.layout.profile" />
                 </el-select>
-                <div class="hint">主接口出错、超时或结果不合格时，用这套再排一次；都不行才按原文顺序排</div>
               </el-form-item>
             </div>
             <el-form-item>
               <template #label>
                 <span class="lbl-row">排版要求
-                  <el-button link type="primary" @click="ui.ai.layout.prompt = defaults.layout_prompt">恢复默认</el-button></span>
+                  <el-button link type="primary" @click="ui.ai.layout.prompt = defaults.layout_prompt">恢复默认</el-button>
+                  <Hint placement="top">AI 看到的原文里，链接是〔链接1〕、口令是〔口令1〕，要求里请保留这个说法。结果里出现网址、口令、原文没有的数字、编造的占位符，或者把链接全删了，都不采用。</Hint>
+                </span>
               </template>
               <el-input type="textarea" v-model="ui.ai.layout.prompt" :rows="10" />
-              <div class="hint">AI 看到的原文里，链接是〔链接1〕、口令是〔口令1〕，要求里请保留这个说法。结果里出现网址、口令、原文没有的数字、编造的占位符，或者把链接全删了，都不采用。</div>
             </el-form-item>
           </el-form>
         </el-tab-pane>

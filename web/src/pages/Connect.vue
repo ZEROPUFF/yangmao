@@ -2,6 +2,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import Card from '@/components/Card.vue'
+import Hint from '@/components/Hint.vue'
 import Num from '@/components/Num.vue'
 import Opt from '@/components/Opt.vue'
 import PageHead from '@/components/PageHead.vue'
@@ -161,9 +162,9 @@ const convText = computed(() => {
               </div>
               <div class="plat-h" style="margin-top:4px">
                 <b style="font-size:13px">领券落地页（可选）</b>
+                <Hint placement="left">转链成功后在自己的 Cloudflare Worker 上生成短链接，打开是券面额、券后价、倒计时和「一键复制淘口令」。<br><br>Worker 代码和部署步骤在 <code>tools/landing/</code>。</Hint>
                 <span class="grow"></span><Switch v-model="lp.enabled" />
               </div>
-              <div class="hint" style="margin:0 0 8px">转链成功后在自己的 Cloudflare Worker 上生成短链接，打开是券面额、券后价、倒计时和「一键复制淘口令」。Worker 代码和部署步骤在 <code>tools/landing/</code>。</div>
               <template v-if="lp.enabled">
                 <div class="grid">
                   <el-form-item label="Worker 地址">
@@ -189,6 +190,7 @@ const convText = computed(() => {
             <div class="plat">
               <div class="plat-h">
                 <b>拼多多</b><el-tag size="small" :type="pddState[1]">{{ pddState[0] }}</el-tag>
+                <Hint placement="left">PID 要先在多多进宝备案，而且只在一台机器上用；换机器跑要重新备案。<br><br>拼多多没有口令，消息里只有短链。</Hint>
                 <span class="grow"></span><Switch v-model="ui.convert.pdd.enabled" />
               </div>
               <div class="grid three">
@@ -199,7 +201,6 @@ const convText = computed(() => {
                 </el-form-item>
                 <el-form-item label="推广位 PID"><el-input v-model="ui.convert.pdd.pid" :disabled="!ui.convert.pdd.enabled" placeholder="12345678_123456789" /></el-form-item>
               </div>
-              <div class="hint">PID 要先在多多进宝备案，而且只在一台机器上用；换机器跑要重新备案。拼多多没有口令，消息里只有短链。</div>
             </div>
           </el-form>
         </Card>

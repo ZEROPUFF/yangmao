@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { Promotion, Refresh } from '@element-plus/icons-vue'
 import Card from '@/components/Card.vue'
+import Hint from '@/components/Hint.vue'
 import PageHead from '@/components/PageHead.vue'
 import { api } from '@/lib/api.js'
 import { ago, codeType, duration, fmtTime, shortReason } from '@/lib/format.js'
@@ -11,20 +12,24 @@ const n = (...codes) => codes.reduce((a, c) => a + ((st.counters || {})[c] || 0)
 
 // 记录筛选：处理流程里的数字和上面的标签共用
 const GROUPS = {
-  all: null, sent: ['sent', 'queued'], filtered: ['text_only', 'thin', 'roundup', 'aff'], duplicate: ['duplicate'],
+  all: null, sent: ['sent', 'queued'],
+  filtered: ['text_only', 'thin', 'roundup', 'aff', 'wechat_only'],
+  not_ours: ['not_ours', 'search_code'],
+  duplicate: ['duplicate'],
   ai: ['ai_reject', 'ai_error'], problem: ['no_target', 'send_failed'],
 }
 const flow = computed(() => [
   { id: null, label: '拉到新线报', n: st.fetched || 0 },
   { id: 'all', label: '命中规则', n: (st.fetched || 0) - n('no_rule') },
   { id: 'filtered', label: '内容过滤掉', n: n(...GROUPS.filtered) },
+  { id: 'not_ours', label: '别人的推广', n: n(...GROUPS.not_ours), cls: n(...GROUPS.not_ours) ? 'warn' : '' },
   { id: 'duplicate', label: '重复跳过', n: n('duplicate'), cls: 'warn' },
   { id: 'ai', label: 'AI 拒绝', n: n('ai_reject', 'ai_error'), cls: 'warn' },
   { id: 'sent', label: n('queued') ? '已发送 / 进汇总' : '已发送', n: n('sent', 'queued'), cls: 'ok' },
   { id: 'problem', label: '发送失败/未捕获群', n: n(...GROUPS.problem), cls: n(...GROUPS.problem) ? 'bad' : '' },
 ])
 const recFilters = [
-  ['all', '全部'], ['sent', '已发送'], ['ai', 'AI 拒绝'], ['duplicate', '重复'], ['filtered', '内容过滤'], ['problem', '异常'],
+  ['all', '全部'], ['sent', '已发送'], ['ai', 'AI 拒绝'], ['duplicate', '重复'], ['not_ours', '别人的推广'], ['filtered', '内容过滤'], ['problem', '异常'],
 ]
 const recFilter = ref('all')
 const filtered = computed(() => {
@@ -70,7 +75,7 @@ const pushOpen = ref(false)
 const testText = ref('线报小助手在线')
 const pushing = ref(false)
 async function testPush() {
-  if (!testText.value.trim()) return
+  if (!testText.value.trim() || !st.group_openid_set) return
   pushing.value = true
   const { data } = await api('POST', '/api/test-push', { text: testText.value })
   pushing.value = false
@@ -140,11 +145,17 @@ async function testPush() {
     </Card>
 
     <el-dialog v-model="pushOpen" title="测试推送" width="460px">
-      <p class="hint" style="margin-top:0">直接给群里发一条文字，会做发出前的文字替换。</p>
-      <el-input v-model="testText" @keyup.enter="testPush" />
+      <el-alert v-if="!st.group_openid_set" type="warning" :closable="false" show-icon title="还没捕获发报群，现在发送一定失败"
+        description="把机器人拉进群、在群里 @ 它一次，等状态变成「已捕获」再来；发报群在「群和汇总」页更换。" style="margin-bottom:12px" />
+      <div class="hint" style="margin:0 0 8px">
+        发到：<b>{{ st.app_id ? 'AppID ' + st.app_id + ' 的' : '' }}发报群</b>
+        <el-tag size="small" :type="st.group_openid_set ? 'success' : 'danger'" style="margin-left:6px">{{ st.group_openid_set ? '已捕获' : '未捕获' }}</el-tag>
+        <Hint>测试推送走的是后端固定的目标群（发报群），不能在这里临时选别的群；要换群去「群和汇总」页把另一个群设成发报群。<br><br>目前后端只支持发一条纯文字，会做发出前的文字替换，不带图片、不带链接，也不会命中规则或写进处理记录。</Hint>
+      </div>
+      <el-input v-model="testText" @keyup.enter="testPush" placeholder="群里要看到的文字" />
       <template #footer>
         <el-button @click="pushOpen = false">取消</el-button>
-        <el-button type="primary" @click="testPush" :loading="pushing">发送到群里</el-button>
+        <el-button type="primary" @click="testPush" :loading="pushing" :disabled="!st.group_openid_set || !testText.trim()">发到发报群</el-button>
       </template>
     </el-dialog>
   </section>

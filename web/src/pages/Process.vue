@@ -1,6 +1,7 @@
 <!-- 消息处理页：按处理顺序分成几个标签页，一次只看一块 -->
 <script setup>
 import { ref } from 'vue'
+import Hint from '@/components/Hint.vue'
 import KvTable from '@/components/KvTable.vue'
 import Num from '@/components/Num.vue'
 import Opt from '@/components/Opt.vue'
@@ -37,15 +38,12 @@ const tab = ref('filter')
         <el-tab-pane name="own">
           <template #label>只发自己的推广<span class="dot" :class="{ ok: ui.filter.own.enabled }" style="margin:0 0 0 6px"></span></template>
           <div class="pane-h">
-            <span class="hint" style="margin:0">发出去的链接、口令都得是自己转的。去掉之后一个能用的入口都不剩的线报不发，处理记录里是「别人的推广」</span>
+            <span class="hint" style="margin:0">发出去的链接、口令都得是自己转的
+              <Hint placement="left">去掉之后一个能用的入口都不剩的线报不发，处理记录里是「别人的推广」。<br><br>京东、淘宝、拼多多链接转成自己的；转链失败、平台关了或账号没填全的，去掉这个链接。<br><br>原帖里的淘口令解析成商品再换成自己的口令，换不了就去掉。<br><br>其他网站的链接（美团、饿了么、抖音、微博、各种中转短链……）都去掉，下面放行名单里的除外。</Hint>
+            </span>
             <Switch v-model="ui.filter.own.enabled" />
           </div>
           <div :class="{ dim: !ui.filter.own.enabled }">
-            <div class="hint" style="margin:0 0 10px">
-              京东、淘宝、拼多多链接转成自己的；转链失败、平台关了或账号没填全的，去掉这个链接。<br>
-              原帖里的淘口令解析成商品再换成自己的口令，换不了就去掉。<br>
-              其他网站的链接（美团、饿了么、抖音、微博、各种中转短链……）都去掉，下面放行名单里的除外。
-            </div>
             <Opt title="别人的搜索码整条不发" desc="「美团app搜 222550」「搜【红包88】」「吱口令」这类">
               <Switch v-model="ui.filter.own.search_codes" />
             </Opt>
@@ -63,7 +61,9 @@ const tab = ref('filter')
         <el-tab-pane name="aff">
           <template #label>别人的邀请链接<span class="dot" :class="{ ok: ui.filter.aff.enabled }" style="margin:0 0 0 6px"></span></template>
           <div class="pane-h">
-            <span class="hint" style="margin:0">原帖带着别人的邀请码、推广链接时整条不发。只介绍「邀请好友各得一杯」玩法、没贴别人链接的不在这里拦；京东淘宝链接会换成自己的，不检查</span>
+            <span class="hint" style="margin:0">原帖带着别人的邀请码、推广链接时整条不发
+              <Hint placement="left">只介绍「邀请好友各得一杯」这类玩法、没贴别人链接的不在这里拦；京东淘宝链接会换成自己的，不检查。</Hint>
+            </span>
             <Switch v-model="ui.filter.aff.enabled" :label="true" />
           </div>
           <el-form label-position="top" :disabled="!ui.filter.aff.enabled">
@@ -160,7 +160,7 @@ const tab = ref('filter')
                   <el-button link type="primary" @click="ui._noise = defaults.noise_patterns.join('\n')">恢复默认</el-button></span>
               </template>
               <el-input type="textarea" class="mono" v-model="ui._noise" :rows="10" spellcheck="false" />
-              <div class="hint">只作用于正文，不动标题和链接。普通文字直接写就行；<code>.</code> <code>(</code> <code>)</code> <code>?</code> 这类符号要在前面加 <code>\</code>。写错了保存时会提示是第几条。</div>
+              <Hint>只作用于正文，不动标题和链接。普通文字直接写就行；<code>.</code> <code>(</code> <code>)</code> <code>?</code> 这类符号要在前面加 <code>\</code>。写错了保存时会提示是第几条。</Hint>
             </el-form-item>
           </el-form>
         </el-tab-pane>

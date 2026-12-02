@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { splitList, uid } from '@/lib/settings.js'
 import { Delete, Plus, Refresh } from '@element-plus/icons-vue'
 import Card from '@/components/Card.vue'
+import Hint from '@/components/Hint.vue'
 import Num from '@/components/Num.vue'
 import Opt from '@/components/Opt.vue'
 import PageHead from '@/components/PageHead.vue'
@@ -12,6 +13,7 @@ import { api } from '@/lib/api.js'
 import { ask, defaults, toast, ui } from '@/store.js'
 
 const props = defineProps({ active: Boolean })
+const tab = ref('slots')
 const sch = () => ui.value.schedule
 const clone = (x) => JSON.parse(JSON.stringify(x))
 
@@ -106,11 +108,10 @@ watch(() => props.active, v => { if (v) loadState() }, { immediate: true })
     </PageHead>
 
     <Card title="总开关">
-      <template #actions><Switch v-model="ui.schedule.enabled" /></template>
-      <div class="hint" style="margin:0 0 6px">
-        美团、饿了么入口按活动 ID 用折淘客生成（用淘宝的 SID，不用另外开账号），每天定时重新生成，失败就沿用上次的。
-        手填的入口原样发，里面的京东、淘宝、拼多多链接会换成自己的推广链接。改完点底部保存。
-      </div>
+      <template #actions>
+        <Hint placement="left">美团、饿了么入口按活动 ID 用折淘客生成（用淘宝的 SID，不用另外开账号），每天定时重新生成，失败就沿用上次的。<br><br>手填的入口原样发，里面的京东、淘宝、拼多多链接会换成自己的推广链接。改完点底部保存。</Hint>
+        <Switch v-model="ui.schedule.enabled" />
+      </template>
       <Opt title="每天几点刷新领券链接" desc="活动链接隔一段时间会失效，每天统一重新生成一次">
         <el-time-select v-model="ui.schedule.refresh_at" start="00:00" step="00:30" end="23:30" :clearable="false" style="width:110px" />
       </Opt>
@@ -119,7 +120,9 @@ watch(() => props.active, v => { if (v) loadState() }, { immediate: true })
       </Opt>
     </Card>
 
-    <div>
+    <div class="card fill">
+      <el-tabs v-model="tab" class="fill-tabs">
+        <el-tab-pane :label="'推送时段（' + ui.schedule.slots.length + '）'" name="slots">
       <div class="hint warn" v-if="!ui.schedule.enabled" style="margin:0 0 10px">总开关关着：下面可以先改好、预览、立即发一次试试，打开总开关并保存后才会按时自动发</div>
       <Card v-for="(slot, i) in ui.schedule.slots" :key="i" :title="slot.time + ' · ' + slot.name">
         <template #actions>
@@ -184,7 +187,9 @@ watch(() => props.active, v => { if (v) loadState() }, { immediate: true })
           <div class="hint" v-if="!slot.links.length">还没有领券入口</div>
 
           <div class="picks">
-            <div class="lbl-row" style="margin-bottom:6px"><b style="font-size:13px">时段选品（末尾附上最近的相关线报，直接给链接）</b></div>
+            <div class="lbl-row" style="margin-bottom:6px"><b style="font-size:13px">时段选品（末尾附上最近的相关线报，直接给链接）</b>
+              <Hint>标题里有场景词的线报（发出去的、进了汇总的都算），按价格从低到高；20 小时内选过的不再选；没命中就不附。</Hint>
+            </div>
             <div class="row" style="flex-wrap:wrap;align-items:center">
               <el-select v-model="slot.scenes" multiple placeholder="不附线报" style="min-width:260px;flex:1">
                 <el-option v-for="n in sceneNames" :key="n" :value="n" :label="n" />
@@ -195,7 +200,6 @@ watch(() => props.active, v => { if (v) loadState() }, { immediate: true })
               <Num v-model="slot.pick_max" :min="1" :max="20" width="80px" />
               <span class="hint" style="margin:0">条</span>
             </div>
-            <div class="hint">标题里有场景词的线报（发出去的、进了汇总的都算），按价格从低到高；20 小时内选过的不再选；没命中就不附</div>
           </div>
         </div>
       </Card>
@@ -204,8 +208,10 @@ watch(() => props.active, v => { if (v) loadState() }, { immediate: true })
         <el-button :icon="Plus" @click="addSlot">加一个时段</el-button>
         <el-button text @click="resetSlots">恢复默认四段</el-button>
       </div>
+        </el-tab-pane>
 
-      <Card title="场景词组" sub="时段选品按这些词挑线报（只看标题，不分大小写）" style="margin-top:12px">
+        <el-tab-pane :label="'场景词组（' + ui._scenes.length + '）'" name="scenes">
+      <Card title="场景词组" sub="时段选品按这些词挑线报（只看标题，不分大小写）">
         <template #actions><el-button size="small" :icon="Plus" @click="addScene">加一个场景</el-button></template>
         <div class="scene" v-for="(sc, i) in ui._scenes" :key="sc._id">
           <el-input v-model="sc.name" style="width:120px" />
@@ -213,14 +219,18 @@ watch(() => props.active, v => { if (v) loadState() }, { immediate: true })
           <el-button :icon="Delete" text @click="removeScene(i)" />
         </div>
       </Card>
+        </el-tab-pane>
 
-      <Card title="常用活动 ID" style="margin-top:12px">
+        <el-tab-pane label="活动 ID 参考" name="ids">
+      <Card title="常用活动 ID">
         <div class="hint" style="margin:0">
           美团 actId：33 天天神券、7 外卖节、273 闪购红包（529 特惠券包实测生成不了）。美团选「H5 链接」在 QQ 里能点开；「团口令」要复制后打开美团。<br>
           饿了么 activity_id：10144 天天领红包、12698 闪购品牌日。QQ 里打不开阿里系的网页，默认发「淘宝口令」，复制后打开淘宝就进闪购领红包。<br>
           滴滴、花小猪没有接口，用「手填」贴自己的链接。
         </div>
       </Card>
+        </el-tab-pane>
+      </el-tabs>
     </div>
 
     <el-dialog v-model="preview.open" :title="'预览 · ' + preview.title" width="520px">

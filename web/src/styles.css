@@ -98,6 +98,13 @@ code {
   font-size: 12px
 }
 
+/* Hint 图标的气泡 */
+.hint-pop {
+  max-width: 400px;
+  line-height: 1.65;
+  font-size: 12.5px
+}
+
 /* ---------------- 布局：左侧导航 + 右侧占满一屏 ---------------- */
 .layout {
   display: flex;
@@ -111,7 +118,39 @@ code {
   color: #d1d5db;
   display: flex;
   flex-direction: column;
-  padding: 18px 12px
+  padding: 18px 12px;
+  transition: width .18s ease, flex-basis .18s ease
+}
+
+/* 收起：只剩图标一栏 */
+.side.collapsed {
+  width: 58px;
+  flex-basis: 58px;
+  padding: 18px 8px
+}
+
+.side.collapsed .brand-t,
+.side.collapsed .nav-sec,
+.side.collapsed .nav-name,
+.side.collapsed .nav .tag {
+  display: none
+}
+
+.side.collapsed .nav button {
+  justify-content: center;
+  padding: 8px 0
+}
+
+.side.collapsed .nav button.on::before {
+  left: -2px
+}
+
+.side.collapsed .nav .badge {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  line-height: 14px;
+  padding: 0 4px
 }
 
 .brand {
@@ -119,6 +158,41 @@ code {
   gap: 10px;
   align-items: center;
   padding: 4px 8px 18px
+}
+
+.brand-t {
+  flex: 1;
+  min-width: 0
+}
+
+.side.collapsed .brand {
+  flex-direction: column;
+  padding: 4px 0 18px;
+  justify-content: flex-start;
+  gap: 10px
+}
+
+.side.collapsed .brand .logo {
+  display: flex
+}
+
+.collapse-btn {
+  all: unset;
+  cursor: pointer;
+  color: #9ca3af;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  flex: none;
+  transition: background .15s ease, color .15s ease
+}
+
+.collapse-btn:hover {
+  background: rgba(255, 255, 255, .08);
+  color: #fff
 }
 
 .brand .logo {
@@ -161,6 +235,31 @@ code {
 
 .nav .nav-sec:first-child {
   padding-top: 0
+}
+
+.nav-ico {
+  font-size: 16px;
+  flex: none
+}
+
+.nav-name {
+  flex: 1;
+  min-width: 0;
+  margin-left: 9px;
+  white-space: nowrap;
+  overflow: hidden
+}
+
+/* 收起时底部只留状态点 */
+.side-foot.dots-only {
+  flex-direction: row;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 0 0
+}
+
+.side-foot.dots-only .dot {
+  margin-right: 0
 }
 
 .nav .tag {
@@ -271,6 +370,26 @@ main {
   padding: 20px 26px 16px
 }
 
+/* 面包屑条：钉在主区域顶部，不跟内容滚 */
+.crumb-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 26px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line2)
+}
+
+.crumb-bar .el-breadcrumb {
+  font-size: 12.5px
+}
+
+.crumb-bar .el-breadcrumb__item b {
+  color: var(--ink);
+  font-weight: 600
+}
+
 .page {
   max-width: 1240px;
   margin: 0 auto;
@@ -349,6 +468,12 @@ main {
   gap: 10px;
   flex-shrink: 0;
   white-space: nowrap
+}
+
+/* 卡片右上角的筛选按钮多时允许换行，不把标题挤没 */
+.card-act .el-radio-group {
+  flex-wrap: wrap;
+  justify-content: flex-end
 }
 
 .card-b {
@@ -1137,6 +1262,38 @@ textarea.mono {
   .side {
     width: 100%;
     flex: none
+  }
+
+  /* 窄屏不使用收起态，永远展开 */
+  .side.collapsed {
+    width: 100%;
+    flex: none;
+    padding: 18px 12px
+  }
+
+  .side.collapsed .brand {
+    flex-direction: row;
+    padding: 4px 8px 18px;
+    justify-content: flex-start;
+    gap: 10px
+  }
+
+  .side.collapsed .brand .logo {
+    display: flex
+  }
+
+  .side.collapsed .brand-t,
+  .side.collapsed .nav-name {
+    display: block
+  }
+
+  .side.collapsed .nav .tag {
+    display: inline
+  }
+
+  .side.collapsed .nav button {
+    justify-content: flex-start;
+    padding: 7px 12px
   }
 
   .nav {

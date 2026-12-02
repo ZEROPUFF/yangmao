@@ -27,7 +27,7 @@ const pq = reactive({ text: '', code: '', page: 1, size: 50 })
 const posts = reactive({ rows: [], total: 0, codes: {}, labels: {}, loading: false })
 const label = (c) => c === 'convert_fail' ? '转链有失败' : (posts.labels[c] || c)
 const codeOptions = computed(() => {
-  const order = ['sent', 'convert_fail', 'no_rule', 'duplicate', 'ai_reject', 'ai_error', 'text_only', 'thin', 'aff', 'roundup', 'no_target', 'send_failed']
+  const order = ['sent', 'convert_fail', 'no_rule', 'not_ours', 'search_code', 'duplicate', 'ai_reject', 'ai_error', 'text_only', 'thin', 'aff', 'roundup', 'wechat_only', 'no_target', 'send_failed']
   const rank = (k) => (order.includes(k) ? order.indexOf(k) : order.length)
   const keys = Object.keys(posts.codes).sort((a, b) => rank(a) - rank(b))
   return keys.filter(k => posts.codes[k]).map(k => ({ value: k, label: label(k) + '（' + posts.codes[k] + '）' }))
