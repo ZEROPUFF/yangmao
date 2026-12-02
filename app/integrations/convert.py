@@ -21,12 +21,15 @@ class Conversion:
     extra: str | None = None   # 附加一行，例如口令
     is_item: bool = False      # 确认是单品（有商品图或淘口令），用于合集判定
     page: dict | None = None   # 淘宝：领券落地页要用的商品和券信息（见 taobao._page_data）
+    comm: dict | None = None   # 京东 / 拼多多的佣金 {"rate": 比例 %, "fee": 每单元}；淘宝的在 page 里
 
     @property
     def commission(self):
-        """佣金说明，例如「3.01%，约 0.18 元/单」；没有返回空字符串。目前只有淘宝有。只在管理台显示。"""
+        """佣金说明，例如「3.01%，约 0.18 元/单」；没有返回空字符串。只在管理台显示，不发到群里。"""
         p = self.page or {}
-        rate, fee = p.get("commission_rate"), p.get("commission_fee")
+        c = self.comm or {}
+        rate = p.get("commission_rate") or c.get("rate")
+        fee = p.get("commission_fee") or c.get("fee")
         if not rate and not fee:
             return ""
         return "，".join(x for x in (f"{rate}%" if rate else "", f"约 {fee} 元/单" if fee else "") if x)
@@ -63,7 +66,7 @@ async def convert_one(http, s, link, ref=""):
     conv = Conversion()
     try:
         if platform == "jd" and c.jd.enabled and c.jd.union_id:
-            conv.url, conv.image, jkl = await convert_jd(http, s, link)
+            conv.url, conv.image, jkl, conv.comm = await convert_jd(http, s, link)
             if jkl:
                 conv.extra = f"复制这条京口令打开京东：{jkl}"
         elif platform == "taobao" and c.taobao.enabled:
@@ -82,7 +85,7 @@ async def convert_one(http, s, link, ref=""):
             conv.is_item = bool(tpwd)
         elif platform == "pdd" and c.pdd.enabled and pdd_ready(s):
             # 拼多多没有口令，只换短链
-            conv.url, conv.image = await convert_pdd(http, s, link)
+            conv.url, conv.image, conv.comm = await convert_pdd(http, s, link)
     except Exception as e:
         log(f"{head}转链失败（保留原链接）{link}: {e}")
         return Conversion()
