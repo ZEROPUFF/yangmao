@@ -73,10 +73,11 @@ def remember_group(svc, group_openid, event_type):
     """第一个捕获到的群是发线报的群（qq.group_openid）；之后再捕获到的别的群记成聊天群，线报不往那里发。
     以前的版本会把发线报的群换成最新捕获的群，拉进聊天群后线报就跑过去了。"""
     q = svc.config.get().qq
-    if not q.group_openid and group_openid not in q.chat_groups and group_openid not in q.ignored_groups:
+    known = group_openid in q.chat_groups or group_openid in q.ignored_groups or group_openid in q.full_groups
+    if not q.group_openid and not known:
         svc.config.update(lambda data: data["qq"].update(group_openid=group_openid))
         log(f"已捕获发线报的群: {group_openid}（事件 {event_type}）")
-    elif group_openid != q.group_openid and group_openid not in q.chat_groups and group_openid not in q.ignored_groups:
+    elif group_openid != q.group_openid and not known:
         svc.config.update(lambda data: data["qq"].update(chat_groups=[*q.chat_groups, group_openid]))
         log(f"已捕获聊天群: {group_openid}（事件 {event_type}），群友在这里 @机器人 发编号取链接；线报不往这里发")
 

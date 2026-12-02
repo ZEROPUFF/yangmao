@@ -15,7 +15,7 @@ const props = defineProps({ active: Boolean })
 
 // ---- 群 ----
 const groups = ref([])
-const ROLE = { target: '发线报', chat: '聊天群', none: '不用' }
+const ROLE = { target: '发报群', full: '直发群', chat: '聊天群', none: '不用' }
 async function loadGroups() {
   const { data, status } = await api('GET', '/api/groups')
   if (status === 200) groups.value = data.groups
@@ -23,8 +23,13 @@ async function loadGroups() {
 async function setRole(g, role) {
   if (role === g.role) return
   if (role === 'target' && !(await ask({
-    title: '换发线报的群', okText: '换',
-    message: '以后线报和汇总都发到这个群。原来发线报的群会变成「不用」，需要的话再把它设成聊天群。',
+    title: '换发报群', okText: '换',
+    message: '以后汇总、急单和定时推送都发到这个群。原来的发报群会变成「不用」，需要的话再把它设成聊天群或直发群。',
+  }))) { loadGroups(); return }
+  if (role === 'full' && !(await ask({
+    title: '设成直发群', okText: '设成直发群',
+    message: '以后每条通过过滤的线报都会马上单条发到这个群（带链接和口令），不进汇总；汇总、急单、定时推送不发这里。' +
+      '群主要先在 QQ 群设置 › 机器人 里打开主动推送消息，不然会发送失败。',
   }))) { loadGroups(); return }
   const { data } = await api('POST', '/api/groups/role', { openid: g.openid, role })
   toast(data.ok ? '已设为' + ROLE[role] : '没改成：' + (data.error || ''))
@@ -61,15 +66,18 @@ watch(() => props.active, v => { if (v) reload() }, { immediate: true })
       <div class="col">
         <Card title="群" sub="QQ 只给一串编号，看不出群名；靠「最近 @ 机器人的内容」认是哪个群">
           <div class="hint" style="margin:0 0 10px">
-            发线报的群：线报（实时或汇总）都发到这里，同一时间只有一个。聊天群：群友 @机器人 发编号取链接，线报不往这里发。不用：既不发也不回复。
-            新拉进的群会自动记成聊天群。
+            发报群：线报（实时或汇总）、急单、定时推送都发到这里，同一时间只有一个。
+            直发群：每条通过过滤的线报马上单条发（带链接、口令），不进汇总，急单和定时推送不发这里；可以有好几个，群主要开主动推送消息。
+            聊天群：群友 @机器人 发编号取链接，线报不往这里发。不用：既不发也不回复。
+            新拉进的群会自动记成聊天群，要发东西得在这里设好。
           </div>
           <el-empty v-if="!groups.length" description="还没见过任何群：把机器人拉进群，在群里 @ 它一次" :image-size="50" />
           <div class="grp" v-for="g in groups" :key="g.openid">
             <div class="grp-h">
-              <Seg :model-value="g.role" :options="[['target', '发线报'], ['chat', '聊天群'], ['none', '不用']]"
+              <Seg :model-value="g.role" :options="[['target', '发报群'], ['full', '直发群'], ['chat', '聊天群'], ['none', '不用']]"
                 @update:model-value="r => setRole(g, r)" />
               <code class="gid" :title="g.openid">{{ g.openid.slice(0, 12) }}…</code>
+              <el-tag size="small" type="info" v-if="g.role === 'target' || g.role === 'full'">今天直接发了 {{ g.sent_today }} 条线报</el-tag>
             </div>
             <div class="hint">
               <template v-if="g.last_text_at">最近有人 @：「{{ g.last_text || '（空）' }}」{{ ago(g.last_text_at, st.now) }}；</template>

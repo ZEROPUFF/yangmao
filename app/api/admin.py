@@ -136,6 +136,7 @@ def merge_incoming(body: dict, cur: Settings) -> dict:
     qq = _node(data, "qq", create=True)
     qq["group_openid"] = cur.qq.group_openid
     qq["chat_groups"] = list(cur.qq.chat_groups)
+    qq["full_groups"] = list(cur.qq.full_groups)
     qq["ignored_groups"] = list(cur.qq.ignored_groups)
     return data
 
@@ -169,6 +170,8 @@ def config_warnings(s: Settings) -> list[str]:
         out.append("京东转链开着，但没填京东 unionId")
     if c.enabled and c.taobao.enabled and not (c.taobao.sid and c.taobao.pid):
         out.append("淘宝转链开着，但淘宝 SID 或 PID 没填")
+    if s.qq.full_groups and s.send.mode == "realtime":
+        out.append("现在是实时模式：发报群和直发群都会收到每一条线报；想让发报群只收汇总，在「群和汇总」切到汇总模式")
     sch = s.schedule
     if sch.enabled and not (c.zhetaoke.appkey and c.taobao.sid) and any(
             l.kind != "manual" for slot in sch.slots for l in slot.links):
@@ -270,19 +273,24 @@ async def digest_status(request: Request):
 
 @router.get("/api/groups")
 async def groups_list(request: Request):
-    """机器人见过的群和各自的用途：target = 发线报（实时 / 汇总），chat = 聊天群（只回复 @），none = 不用。"""
+    """机器人见过的群和各自的用途：target = 发报群（实时 / 汇总 / 定时推送），full = 直发群（每条线报马上发），
+    chat = 聊天群（只回复 @），none = 不用。sent_today：今天发到这个群的线报条数（汇总、定时推送不算）。"""
     svc = get_svc(request)
     q = svc.config.get().qq
     seen = {g["openid"]: g for g in svc.store.list_groups()}
-    for gid in [q.group_openid, *q.chat_groups]:   # 配置里有、但还没记录过事件的（升级前捕获的）
+    for gid in [q.group_openid, *q.full_groups, *q.chat_groups]:   # 配置里有、但还没记录过事件的（升级前捕获的）
         if gid and gid not in seen:
             seen[gid] = {"openid": gid, "first_at": None, "last_at": None, "last_event": "", "last_text": "",
                          "last_text_at": None, "events": 0}
+    t = time.localtime()
+    counts = svc.store.delivered_counts(time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1)))
     out = []
     for g in seen.values():
-        role = "target" if g["openid"] == q.group_openid else "chat" if g["openid"] in q.chat_groups else "none"
-        out.append({**g, "role": role})
-    out.sort(key=lambda g: ({"target": 0, "chat": 1, "none": 2}[g["role"]], g["first_at"] or 0))
+        gid = g["openid"]
+        role = ("target" if gid == q.group_openid else "full" if gid in q.full_groups
+                else "chat" if gid in q.chat_groups else "none")
+        out.append({**g, "role": role, "sent_today": counts.get(gid, 0)})
+    out.sort(key=lambda g: ({"target": 0, "full": 1, "chat": 2, "none": 3}[g["role"]], g["first_at"] or 0))
     return {"groups": out}
 
 
@@ -292,27 +300,30 @@ async def groups_role(request: Request):
     svc = get_svc(request)
     body = await read_body(request)
     gid, role = str(body.get("openid") or "").strip(), str(body.get("role") or "")
-    if not gid or role not in ("target", "chat", "none"):
+    if not gid or role not in ROLE_NAMES:
         return JSONResponse({"ok": False, "error": "参数不对"}, status_code=400)
 
     def change(data):
         q = data["qq"]
-        chats = [g for g in q.get("chat_groups") or [] if g != gid]
+        lists = {k: [g for g in q.get(k) or [] if g != gid] for k in ("chat_groups", "full_groups", "ignored_groups")}
         if role == "target":
             q["group_openid"] = gid
         elif q.get("group_openid") == gid:
             q["group_openid"] = ""
         if role == "chat":
-            chats.append(gid)
-        q["chat_groups"] = chats
-        ignored = [g for g in q.get("ignored_groups") or [] if g != gid]
-        if role == "none":
-            ignored.append(gid)   # 以后再有这个群的事件，也不会自动记成聊天群
-        q["ignored_groups"] = ignored
+            lists["chat_groups"].append(gid)
+        elif role == "full":
+            lists["full_groups"].append(gid)
+        elif role == "none":
+            lists["ignored_groups"].append(gid)   # 以后再有这个群的事件，也不会自动记成聊天群
+        q.update(lists)
 
     svc.config.update(change)
-    log(f"管理台把群 {gid[:10]}… 设为「{ {'target': '发线报', 'chat': '聊天群', 'none': '不用'}[role] }」")
+    log(f"管理台把群 {gid[:10]}… 设为「{ROLE_NAMES[role]}」")
     return {"ok": True}
+
+
+ROLE_NAMES = {"target": "发报群", "full": "直发群", "chat": "聊天群", "none": "不用"}
 
 
 @router.post("/api/digest/send-now")

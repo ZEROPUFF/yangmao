@@ -377,6 +377,9 @@ class QQConfig(_Model):
     group_openid: str = ""   # 发线报（实时 / 汇总）的群；第一次捕获到的群
     # 聊天群：机器人被拉进的其他群。群友在这里 @机器人 发编号取链接，线报不往这里发
     chat_groups: list[str] = Field(default_factory=list)
+    # 直发群：所有通过过滤的线报马上单条发（带链接 / 口令），不进汇总；急单、汇总、定时推送不往这里发。
+    # 要在管理台设成「直发群」才发，群主还要在群设置里打开机器人的主动消息
+    full_groups: list[str] = Field(default_factory=list)
     ignored_groups: list[str] = Field(default_factory=list)   # 管理台设成「不用」的群，不再自动记成聊天群
 
 

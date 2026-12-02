@@ -19,15 +19,25 @@ class Enqueue(Step):
     name = "enqueue"
 
     async def run(self, ctx, svc):
-        s, item = ctx.settings, ctx.item
-        if s.send.mode != "digest" or is_urgent(s, ctx):
+        s = ctx.settings
+        if s.send.mode != "digest" or is_urgent(s, ctx) or not s.qq.group_openid:
             return None
-        g = ctx.goods or {}
-        code = svc.store.add_digest({
-            "source": item.source, "source_id": item.source_id, "title": item.title, "text": item.text,
-            "url": item.url, "images": item.images, "rule": ctx.rule.name, "label": ctx.rule.display_label,
-            "goods_main": g.get("main"), "goods_sub": g.get("sub"), "price": g.get("price"), "per_unit": g.get("per_unit"),
-        })
-        ctx.digest_code = code
-        record_sent(svc.store, ctx)   # 去重要用：之后标题相似的不再攒
-        return Skip(f"{item.ref}「{item.title[:30]}」进汇总，编号 {code}", code="queued")
+        if s.qq.full_groups:
+            # 有直发群：发报群这边进汇总，但还要往下转链、排版，发给直发群；到发送那步再攒进汇总
+            ctx.to_digest = True
+            return None
+        code = add_to_digest(svc, ctx)
+        return Skip(f"{ctx.item.ref}「{ctx.item.title[:30]}」进汇总，编号 {code}", code="queued")
+
+
+def add_to_digest(svc, ctx):
+    """攒进汇总，返回编号。"""
+    item, g = ctx.item, ctx.goods or {}
+    code = svc.store.add_digest({
+        "source": item.source, "source_id": item.source_id, "title": item.title, "text": item.text,
+        "url": item.url, "images": item.images, "rule": ctx.rule.name, "label": ctx.rule.display_label,
+        "goods_main": g.get("main"), "goods_sub": g.get("sub"), "price": g.get("price"), "per_unit": g.get("per_unit"),
+    })
+    ctx.digest_code = code
+    record_sent(svc.store, ctx)   # 去重要用：之后标题相似的不再攒
+    return code

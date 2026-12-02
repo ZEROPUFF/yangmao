@@ -67,6 +67,13 @@ class Store:
             " openid TEXT PRIMARY KEY, first_at REAL NOT NULL, last_at REAL NOT NULL, last_event TEXT,"
             " last_text TEXT, last_text_at REAL, events INTEGER NOT NULL DEFAULT 0)"
         )
+        # 每条线报发到了哪些群：发报群和直发群各记各的。发报群发送失败重试时，已经发过的直发群不再重发；
+        # 管理台按群统计今天发了几条。只保留 7 天
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS deliveries (target TEXT NOT NULL, source TEXT NOT NULL, source_id TEXT NOT NULL,"
+            " at REAL NOT NULL, PRIMARY KEY (target, source, source_id))"
+        )
+        self._db.execute("CREATE INDEX IF NOT EXISTS deliveries_at_idx ON deliveries (target, at)")
         # 杂项键值：定时推送的领券链接缓存、每段上次发送的日期、轮换到第几个版本
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at REAL NOT NULL)"
@@ -193,6 +200,27 @@ class Store:
             d["links"] = json.loads(d["links"] or "[]")
             out.append(d)
         return out, total, codes
+
+    # ---- 发到了哪些群 ----
+
+    def delivered(self, target, source, source_id):
+        with self._lock:
+            return self._db.execute("SELECT 1 FROM deliveries WHERE target = ? AND source = ? AND source_id = ?",
+                                    (target, source, str(source_id))).fetchone() is not None
+
+    def mark_delivered(self, target, source, source_id):
+        now = time.time()
+        with self._lock:
+            self._db.execute("INSERT OR REPLACE INTO deliveries (target, source, source_id, at) VALUES (?, ?, ?, ?)",
+                             (target, source, str(source_id), now))
+            self._db.execute("DELETE FROM deliveries WHERE at < ?", (now - 7 * 86400,))
+            self._db.commit()
+
+    def delivered_counts(self, since):
+        """since 之后每个群发了几条线报：{openid: 条数}。"""
+        with self._lock:
+            return dict(self._db.execute(
+                "SELECT target, COUNT(*) FROM deliveries WHERE at >= ? GROUP BY target", (since,)).fetchall())
 
     # ---- 群 ----
 
