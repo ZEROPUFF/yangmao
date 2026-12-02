@@ -4,15 +4,13 @@
 要支持新的匹配条件：在 settings.RuleMatch 加字段，再在 rule_matches() 里加判断。
 """
 
-import re
-
-PRICE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*元")
+from .classify import parse_price
 
 
 def title_price(title):
-    """标题里的价格：取第一个「数字+元」（后面的常是「+0.09元淘金币」这类附加项）。没写价格返回 None。"""
-    m = PRICE_RE.search(title or "")
-    return float(m.group(1)) if m else None
+    """标题里的价格：取第一个「数字+元」（后面的常是「+0.09元淘金币」这类附加项）；
+    没写「元」的取标题结尾的数（「…4.5斤5.99」）。没写价格返回 None。"""
+    return parse_price(title)[0]
 
 
 def rule_matches(rule, item):

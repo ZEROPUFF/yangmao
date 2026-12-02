@@ -10,7 +10,7 @@
 
 import re
 
-from .classify import parse_price
+from .classify import bare_price_match, parse_price
 
 CN_NUM = {"一": 1, "二": 2, "两": 2, "俩": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 _N = r"(\d+(?:\.\d+)?|[一二两俩三四五六七八九十])"
@@ -107,10 +107,11 @@ def with_unit_price(title):
     up = unit_price(title)
     if not up:
         return title
-    m = _PRICE_ALL_RE.search(title)
+    m = _PRICE_ALL_RE.search(title) or bare_price_match(title)
     if not m:
         return f"{title}（{up['text']}）"
-    return f"{title[:m.end()]}（{up['text']}）{title[m.end():]}"
+    end = m.end(1) if m.re is not _PRICE_ALL_RE else m.end()
+    return f"{title[:end]}（{up['text']}）{title[end:]}"
 
 
 def price_with_unit(price_text, title):

@@ -101,13 +101,32 @@ UNKNOWN = "未分类"
 _PRICE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*元\s*(/\s*[^\s\d，,。！!+]{1,2})?")
 
 
+# 没写「元」的价格：标题结尾的数，要么带小数（「… 5.99」），要么紧跟在规格后面（「4.5斤5.99」「24包9」）。
+# 前面是 * × 选 第 / 这类的不算（「3kg*2」「4选1」「第2」）
+_BARE_PRICE_RE = re.compile(r"(?<![\d.*×xX✖选第/])(\d{1,4}(?:\.\d{1,2})?)\s*[!！~～。]*$")
+_SPEC_END = set("斤gG克包瓶盒袋箱件个只支片条罐提卷听杯lL装")
+
+
 def parse_price(title):
     """标题里的价格 → (价格, 是不是单价)。没写价格返回 (None, False)。
-    「5.2元+1.01元淘金币」取 5.2；「0.9元/条」是单价。"""
+    「5.2元+1.01元淘金币」取 5.2；「0.9元/条」是单价；没写「元」的取标题结尾的数（「…净重4.5斤5.99」→ 5.99）。"""
     m = _PRICE_RE.search(title or "")
-    if not m:
-        return None, False
-    return float(m.group(1)), bool(m.group(2))
+    if m:
+        return float(m.group(1)), bool(m.group(2))
+    m = bare_price_match(title)
+    return (float(m.group(1)), False) if m else (None, False)
+
+
+def bare_price_match(title):
+    """标题结尾没写「元」的价格（见 _BARE_PRICE_RE）；没有返回 None。"""
+    title = (title or "").rstrip()
+    m = _BARE_PRICE_RE.search(title)
+    if not m or not 0 < float(m.group(1)) <= 9999:
+        return None
+    if "." in m.group(1):
+        return m
+    prev = title[m.start() - 1] if m.start() else ""
+    return m if prev in _SPEC_END else None   # 整数只认紧跟在规格后面的，免得把「2026」「5折」这类当价格
 
 
 def classify_by_keywords(title):

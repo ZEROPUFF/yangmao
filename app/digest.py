@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 from .log import log
 from .qq.api import explain
-from .pipeline.classify import UNKNOWN
+from .pipeline.classify import UNKNOWN, bare_price_match
 from .pipeline.compose import md_escape
 from .pipeline.context import PostContext, Skip
 from .pipeline.replace import obfuscate
@@ -47,7 +47,13 @@ def _price_text(r):
 
 def _short_title(title, n=28):
     """标题去掉末尾的价格（价格单独写在后面），太长截断。"""
-    t = re.sub(r"\s*\d+(?:\.\d+)?\s*元.*$", "", title or "").strip() or (title or "")
+    title = title or ""
+    t = re.sub(r"\s*\d+(?:\.\d+)?\s*元.*$", "", title).strip()
+    if t == title.strip():
+        m = bare_price_match(title)   # 「…4.5斤5.99」这种没写「元」的
+        if m:
+            t = title[:m.start()].strip()
+    t = t or title
     return t if len(t) <= n else t[: n - 1] + "…"
 
 
