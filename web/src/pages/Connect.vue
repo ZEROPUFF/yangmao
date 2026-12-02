@@ -47,6 +47,22 @@ async function testConvert() {
   converting.value = false
   conv.value = data
 }
+// 整段换成我的
+const bulkText = ref('')
+const bulk = ref(null)
+const bulkBusy = ref(false)
+const bulkTab = ref('qq')
+async function bulkConvert() {
+  bulkBusy.value = true
+  bulk.value = null
+  const { data } = await api('POST', '/api/convert-text', { text: bulkText.value })
+  bulkBusy.value = false
+  bulk.value = data.ok === undefined ? { ok: false, error: data.error || '转换失败' } : data
+}
+async function copyBulk() {
+  try { await navigator.clipboard.writeText(bulk.value[bulkTab.value]); toast('已复制') } catch { toast('复制失败，手动选中复制') }
+}
+
 const convText = computed(() => {
   const r = conv.value
   if (!r) return ''
@@ -136,6 +152,32 @@ const convText = computed(() => {
             <img v-if="conv.image" :src="conv.image" style="max-width:160px;border-radius:8px;margin-top:8px">
           </el-alert>
 
+          <div class="lbl">整段换成我的（贴别人的整条线报，第一行当标题）</div>
+          <el-input v-model="bulkText" type="textarea" :rows="5" style="margin:6px 0"
+            placeholder="中转短链（1.mlj94.com 这类）会先还原再转；淘宝优先落地页，没有就口令；换不了的链接去掉" />
+          <div class="row" style="margin-bottom:10px">
+            <el-button type="primary" :loading="bulkBusy" :disabled="!bulkText.trim()" @click="bulkConvert">一键换成我的</el-button>
+            <span class="hint" style="margin:0" v-if="bulk && bulk.ok">去掉了 {{ bulk.removed }} 个换不成的链接 / 口令</span>
+          </div>
+          <template v-if="bulk">
+            <el-alert v-if="!bulk.ok" type="warning" :closable="false" :title="bulk.error" style="margin-bottom:10px" />
+            <template v-else>
+              <el-tabs v-model="bulkTab">
+                <el-tab-pane label="QQ 版" name="qq" />
+                <el-tab-pane label="微信版" name="wechat" />
+              </el-tabs>
+              <pre class="bulk-pre">{{ bulk[bulkTab] }}</pre>
+              <div class="row" style="margin:6px 0 4px">
+                <el-button size="small" @click="copyBulk">复制{{ bulkTab === 'qq' ? ' QQ 版' : '微信版' }}</el-button>
+              </div>
+              <div class="hint" v-for="l in bulk.links.filter(x => x.commission)" :key="l.original">佣金 {{ l.commission }} · {{ l.url || l.original }}</div>
+            </template>
+            <details class="hint" v-if="bulk.events && bulk.events.length" style="margin-top:6px">
+              <summary>处理过程（{{ bulk.events.length }} 行）</summary>
+              <div v-for="(e, i) in bulk.events" :key="i">{{ e }}</div>
+            </details>
+          </template>
+
           <el-form label-position="top" :disabled="!ui.convert.enabled">
 
             <div class="plat">
@@ -209,3 +251,7 @@ const convText = computed(() => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.bulk-pre { white-space: pre-wrap; word-break: break-all; background: var(--el-fill-color-light); padding: 8px 10px; border-radius: 6px; font-size: 12px; margin: 0; max-height: 320px; overflow: auto }
+</style>

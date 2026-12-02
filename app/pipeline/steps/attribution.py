@@ -1,13 +1,37 @@
+import asyncio
 import re
 from dataclasses import replace
 
 from ...integrations.convert import Conversion, platform_of
 from ...integrations.landing import landing_ready, make_landing
+from ...integrations.resolve import resolve
 from ...integrations.taobao import convert_tb
 from ...log import log
-from ..attribution import SCAN_RE, find_search_code, has_entry, platform_ready, remove_values, strip_not_ours
+from ..attribution import (SCAN_RE, allowed_domain, find_search_code, has_entry, platform_ready, remove_values,
+                           strip_not_ours)
 from ..context import LinkLine, Skip, Step
-from ..text import TKL_TEXT_RE, strip_wechat_links
+from ..text import TKL_TEXT_RE, URL_RE, strip_wechat_links
+
+
+RESOLVE_MAX = 8   # 一条线报最多还原几个中转链接
+
+
+async def resolve_relays(svc, s, text, ref):
+    """把正文里转不了的中转链接（1.mlj94.com 这类）还原成淘宝 / 京东 / 拼多多网址或淘口令，后面才能换成自己的。
+    还原不出的原样留着，下一步当成别人的推广去掉。"""
+    http = getattr(svc, "http", None)
+    if http is None:
+        return text
+    urls = [m.group(0).rstrip(".,;:!?)*") for m in URL_RE.finditer(text or "")]
+    todo = list(dict.fromkeys(u for u in urls if not platform_of(u) and not allowed_domain(s, u)))[:RESOLVE_MAX]
+    if not todo:
+        return text
+    found = await asyncio.gather(*(resolve(http, u) for u in todo))
+    for u, new in zip(todo, found):
+        if new:
+            text = text.replace(u, new)
+            log(f"{ref} 中转链接 {u} 还原成 {new[:60]}")
+    return text
 
 
 class Attribution(Step):
@@ -27,6 +51,7 @@ class Attribution(Step):
             code = find_search_code(item.title + "\n" + text)
             if code:
                 return Skip(f"{item.ref}「{item.title[:30]}」带别人的搜索码「{code[:20]}」，跳过", code="search_code")
+        text = await resolve_relays(svc, s, text, item.ref)
         text, n = strip_not_ours(s, text)
         changes = {"text": text}
         if cfg.scan_no_images and item.images and SCAN_RE.search(item.title + text):

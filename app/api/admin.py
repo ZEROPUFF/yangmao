@@ -9,6 +9,7 @@ import json
 import os
 import re
 import time
+from types import SimpleNamespace
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -22,12 +23,13 @@ from ..stats import build_stats
 from ..integrations.ai import chat
 from ..integrations.convert import convert_one
 from ..integrations.landing import apply_landing
-from ..log import clear_logs, log, read_logs
+from ..log import clear_logs, log, read_logs, trace
 from ..paths import ADMIN_DIST_DIR
 from ..pipeline import Pipeline
-from ..pipeline.context import OUTCOME_LABELS
+from ..pipeline.context import OUTCOME_LABELS, PostContext, Skip
 from ..pipeline.replace import obfuscate
-from ..pipeline.steps import AIReview, MatchRules, Normalize, QualityGate
+from ..pipeline.steps import (AIReview, Attribution, ConvertLinks, MatchRules, Normalize, OwnLinksOnly, QualityGate,
+                              Render)
 from ..settings import (
     DEFAULT_AFF_PARAMS, DEFAULT_AFF_TEXT_PATTERNS, DEFAULT_AFF_URL_PATTERNS, DEFAULT_LAYOUT_PROMPT,
     DEFAULT_NOISE_PATTERNS, DEFAULT_NORMALIZE_MAP, DEFAULT_OBFUSCATE_MAP, DEFAULT_PUSH_SLOTS, DEFAULT_REVIEW_PROMPT,
@@ -545,6 +547,32 @@ async def test_convert(request: Request):
     conv = await convert_one(svc.http, s, link, "管理台测试")
     landing = await apply_landing(svc.http, s, conv, "管理台测试")
     return {"ok": True, **conv.api_view(), "landing": conv.url if landing else ""}
+
+
+@router.post("/api/convert-text")
+async def convert_text_api(request: Request):
+    """一键换成自己的：贴一整段线报，按发群时同样的规则处理（还原中转链接、转链、去掉换不了的、淘宝落地页 / 口令），
+    返回 QQ 版和微信版正文。第一行当标题。不发送、不记处理记录。"""
+    svc = get_svc(request)
+    body = await read_body(request)
+    raw = str(body.get("text") or "").strip()
+    if not raw:
+        return JSONResponse({"ok": False, "error": "内容为空"}, status_code=400)
+    s = svc.config.get().model_copy(deep=True)
+    s.wechat.enabled = True          # 两个版本都出
+    s.filter.own.search_codes = False   # 自己贴的，不因为搜索码整条拦
+    title, _, rest = raw.partition("\n")
+    item = Item(source="manual", source_id=str(int(time.time() * 1000)), title=title.strip(),
+                text=rest.strip() or title.strip(), cursor="", url="", images=[])
+    ctx = PostContext(item=item, settings=s, rule=SimpleNamespace(name="手动", display_label="好价", allow_text_only=True))
+    with trace() as events:
+        for step in (Normalize(), Attribution(), ConvertLinks(), OwnLinksOnly(), Render()):
+            result = await step.run(ctx, svc)
+            if isinstance(result, Skip):
+                return {"ok": False, "error": result.reason, "events": [e[1] for e in events]}
+    links = [{"original": u, "url": ll.conv.url or "", "commission": ll.conv.commission} for u, ll in ctx.links.items()]
+    return {"ok": True, "qq": ctx.text, "wechat": ctx.wechat_text, "removed": ctx.others_removed, "links": links,
+            "events": [e[1] for e in events]}
 
 
 @router.post("/api/test-ai")
