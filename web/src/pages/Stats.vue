@@ -110,7 +110,20 @@ watch(() => props.active, v => { if (v) load() }, { immediate: true })
                 <template v-else>—</template>
               </template>
             </el-table-column>
+            <el-table-column label="平均单价" width="110">
+              <template #default="{ row }">
+                <template v-if="row.unit_avg != null">{{ row.unit_avg }}元/{{ row.unit }}<span class="hint"> · {{ row.unit_n }} 条</span></template>
+                <template v-else>—</template>
+              </template>
+            </el-table-column>
+            <el-table-column label="最低单价" min-width="200" show-overflow-tooltip>
+              <template #default="{ row }">
+                <template v-if="row.unit_min != null"><b>{{ row.unit_min }}元/{{ row.unit }}</b> <span class="hint">{{ row.unit_min_title }}</span></template>
+                <template v-else>—</template>
+              </template>
+            </el-table-column>
           </el-table>
+          <div class="hint" style="margin:6px 12px 10px">单价从标题里的规格算（按件、每斤、每 100ml），同一品类按出现最多的单位比；算不准的标题不计入</div>
         </Card>
 
         <Card title="价格分布" sub="商品的到手价（不含单价）" no-body>

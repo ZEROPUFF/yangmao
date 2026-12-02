@@ -1,10 +1,11 @@
 """统计面板：已发送线报按商品类别、价格、时间汇总。数据量小（一天几百条），直接在 Python 里算。"""
 
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime
 
 from .pipeline.classify import UNKNOWN, classify_by_keywords, parse_price
+from .pipeline.unitprice import unit_price
 
 PRICE_BUCKETS = [(1, "1 元以下"), (3, "1–3 元"), (5, "3–5 元"), (10, "5–10 元"), (None, "10 元以上")]
 PERK = "羊毛福利"
@@ -54,9 +55,21 @@ def build_stats(store, days):
         return {"avg": _round(sum(x["price"] for x in use) / len(use)), "min": cheapest["price"],
                 "min_title": cheapest["title"], "per_unit": per}
 
+    def unit_info(items):
+        # 单价按出现最多的那个单位比（抽纸大多按「包」，个别按「卷」的不混进来）
+        ups = [(x, unit_price(x["title"])) for x in items]
+        ups = [(x, u) for x, u in ups if u]
+        if not ups:
+            return {"unit": "", "unit_avg": None, "unit_min": None, "unit_min_title": "", "unit_n": 0}
+        unit = Counter(u["unit"] for _, u in ups).most_common(1)[0][0]
+        same = [(x, u) for x, u in ups if u["unit"] == unit]
+        cheapest = min(same, key=lambda p: p[1]["value"])
+        return {"unit": unit, "unit_avg": _round(sum(u["value"] for _, u in same) / len(same)),
+                "unit_min": _round(cheapest[1]["value"]), "unit_min_title": cheapest[0]["title"], "unit_n": len(same)}
+
     by_main = sorted(({"name": k, "count": len(v), **price_info(v)} for k, v in mains.items()),
                      key=lambda x: -x["count"])
-    by_sub = sorted(({"main": m, "name": s, "count": len(v), **price_info(v),
+    by_sub = sorted(({"main": m, "name": s, "count": len(v), **price_info(v), **unit_info(v),
                       "titles": [x["title"] for x in sorted(v, key=lambda x: -x["at"])[:20]]}
                      for (m, s), v in subs.items()), key=lambda x: -x["count"])
 

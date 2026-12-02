@@ -127,6 +127,9 @@ const tab = ref('filter')
             </template>
             <Seg v-model="ui.send.format" :options="[['markdown', 'Markdown 一条'], ['classic', '经典']]" />
           </Opt>
+          <Opt title="价格后面加单价" desc="按标题里的规格算：有包、瓶、盒这类按件，只有重量按每斤，只有容量按每 100ml，例如「19.9元（0.83元/包）」。线报标题、汇总、时段选品都加；算不准的不加">
+            <Switch v-model="ui.send.unit_price" />
+          </Opt>
           <Opt title="配图" desc="关掉就只发文字">
             <Switch v-model="ui.send.images" />
           </Opt>

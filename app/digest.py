@@ -21,6 +21,7 @@ from .pipeline.compose import md_escape
 from .pipeline.context import PostContext, Skip
 from .pipeline.replace import obfuscate
 from .pipeline.steps import ConvertLinks, Layout, OwnLinksOnly, Render, Roundup
+from .pipeline.unitprice import price_with_unit
 from .sources.base import Item
 
 CODE_RE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z])\s*0*(\d{1,2})(?!\d)")
@@ -86,7 +87,10 @@ def compose_digest(s, rows, start, end):
                 break
             shown += 1
             name_part = obfuscate(s, _short_title(r["title"]))
-            price = obfuscate(s, _price_text(r)) if _price_text(r) else ""
+            price = _price_text(r)
+            if s.send.unit_price:
+                price = price_with_unit(price, r["title"])
+            price = obfuscate(s, price) if price else ""
             badge = code_badge(r["code"])
             text.append(f"{badge} {name_part} {price}".rstrip())
             md.append(f"**{badge}** {md_escape(name_part)}" + (f" **{md_escape(price)}**" if price else ""))

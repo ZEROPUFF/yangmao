@@ -23,6 +23,7 @@ from .pipeline.compose import md_escape, md_link
 from .pipeline.replace import obfuscate
 from .pipeline.steps.attribution import own_tkl
 from .pipeline.text import TKL_TEXT_RE, URL_RE, extract_links
+from .pipeline.unitprice import price_with_unit
 from .qq.api import explain
 
 LINK_MAX_AGE = 20 * 3600     # 生成的美团 / 饿了么链接最多用多久就重新生成（每天凌晨也会统一刷新一次）
@@ -205,6 +206,8 @@ def mark_picked(svc, picks):
 
 def _pick_line(s, r):
     price = _price_text({"price": r.get("price"), "per_unit": r.get("price_per_unit")})
+    if s.send.unit_price:
+        price = price_with_unit(price, r.get("title"))
     return obfuscate(s, price) if price else "", obfuscate(s, _short_title(r.get("title") or "", 30))
 
 

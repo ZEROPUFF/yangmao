@@ -4,6 +4,7 @@ from ...integrations.images import fit, image_size
 from ..compose import mark_inline_steps, render_ai_body, render_inline, rows_to_text, to_markdown
 from ..context import Step
 from ..replace import obfuscate
+from ..unitprice import with_unit_price
 
 
 class Render(Step):
@@ -19,7 +20,8 @@ class Render(Step):
     async def run(self, ctx, svc):
         s, item = ctx.settings, ctx.item
         label = "合集" if ctx.is_roundup else ctx.rule.display_label
-        title_line = obfuscate(s, f"【{label}】{item.title}")
+        title = with_unit_price(item.title) if s.send.unit_price else item.title
+        title_line = obfuscate(s, f"【{label}】{title}")
         if ctx.ai_body:
             rows = render_ai_body(s, ctx.ai_body, ctx.ai_tokens, ctx.links)
         else:

@@ -460,6 +460,8 @@ class SendConfig(_Model):
     max_images: int = 3
     md_image_width: int = 150        # Markdown 里每张图的显示宽度（px），高度按原图比例
     md_image_max_height: int = 200   # 显示高度上限（px），长图会按这个再缩小
+    # 标题、汇总、时段选品里价格后面加单价（按件 / 每斤 / 每 100ml），例如「19.9元（0.83元/包）」
+    unit_price: bool = True
     # realtime = 每条线报单独发；digest = 定时发汇总（时效性强的照样实时发），群友 @机器人 发编号取链接
     mode: Literal["realtime", "digest"] = "realtime"
     digest: "DigestConfig" = Field(default_factory=lambda: DigestConfig())
