@@ -32,6 +32,7 @@ OUTCOME_LABELS = {
     "wechat_only": "只有微信小程序",
     "not_ours": "别人的推广",
     "search_code": "别人的搜索码",
+    "qr_code": "带二维码",
     "thin": "内容太单薄",
     "aff": "别人的邀请链接",
     "duplicate": "重复跳过",

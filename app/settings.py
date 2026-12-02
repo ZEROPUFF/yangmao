@@ -330,6 +330,9 @@ class OwnLinksConfig(_Model):
     allow_domains: list[str] = Field(default_factory=lambda: list(DEFAULT_ALLOW_DOMAINS))
     search_codes: bool = True     # 拦别人的搜索码
     scan_no_images: bool = True   # 提到扫码的不用原帖图
+    # 带二维码的线报整条不发：bank = 只管银行类（立减金、云闪付、信用卡……），all = 所有线报，off = 不管。
+    # 判断依据：正文提到扫码 / 二维码 / 长按识别，或者原帖图片里识别出二维码（要装 opencv-python-headless）
+    block_qr: Literal["off", "bank", "all"] = "bank"
 
     @field_validator("allow_domains")
     @classmethod

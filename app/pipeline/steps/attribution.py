@@ -4,16 +4,36 @@ from dataclasses import replace
 
 from ...integrations.convert import Conversion, platform_of
 from ...integrations.landing import landing_ready, make_landing
+from ...integrations.qrcode import any_has_qr
 from ...integrations.resolve import resolve
 from ...integrations.taobao import convert_tb
 from ...log import log
-from ..attribution import (SCAN_RE, allowed_domain, find_search_code, has_entry, platform_ready, remove_values,
+from ..attribution import (SCAN_RE, allowed_domain, find_search_code, has_entry, is_bank, platform_ready, remove_values,
                            strip_not_ours)
 from ..context import LinkLine, Skip, Step
 from ..text import TKL_TEXT_RE, URL_RE, strip_wechat_links
 
 
 RESOLVE_MAX = 8   # 一条线报最多还原几个中转链接
+
+
+async def qr_reason(svc, cfg, item, text):
+    """带二维码的不发（filter.own.block_qr）：正文提到扫码，或原帖图片里识别出二维码。返回原因，不拦返回空。"""
+    if cfg.block_qr == "off":
+        return ""
+    whole = item.title + "\n" + text
+    if cfg.block_qr == "bank" and not is_bank(whole):
+        return ""
+    kind = "银行类线报" if cfg.block_qr == "bank" else "线报"
+    m = SCAN_RE.search(whole)
+    if m:
+        return f"是{kind}，正文提到「{m.group(0)}」（入口是二维码）"
+    http = getattr(svc, "http", None)
+    if http is not None and item.images:
+        hit = await any_has_qr(http, item.images)
+        if hit:
+            return f"是{kind}，原帖图片里有二维码（{hit[-40:]}）"
+    return ""
 
 
 async def resolve_relays(svc, s, text, ref):
@@ -51,6 +71,9 @@ class Attribution(Step):
             code = find_search_code(item.title + "\n" + text)
             if code:
                 return Skip(f"{item.ref}「{item.title[:30]}」带别人的搜索码「{code[:20]}」，跳过", code="search_code")
+        why = await qr_reason(svc, cfg, item, text)
+        if why:
+            return Skip(f"{item.ref}「{item.title[:30]}」{why}，跳过", code="qr_code")
         text = await resolve_relays(svc, s, text, item.ref)
         text, n = strip_not_ours(s, text)
         changes = {"text": text}

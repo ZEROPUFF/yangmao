@@ -3,3 +3,5 @@ uvicorn>=0.29
 httpx>=0.27
 pydantic>=2.6
 websockets>=12
+# 识别原帖图片里的二维码（带二维码的线报不发）；装不上也能运行，只是只按文字判断
+opencv-python-headless>=4.8

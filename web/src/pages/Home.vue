@@ -14,7 +14,7 @@ const n = (...codes) => codes.reduce((a, c) => a + ((st.counters || {})[c] || 0)
 const GROUPS = {
   all: null, sent: ['sent', 'queued'],
   filtered: ['text_only', 'thin', 'roundup', 'aff', 'wechat_only'],
-  not_ours: ['not_ours', 'search_code'],
+  not_ours: ['not_ours', 'search_code', 'qr_code'],
   duplicate: ['duplicate'],
   ai: ['ai_reject', 'ai_error'], problem: ['no_target', 'send_failed'],
 }

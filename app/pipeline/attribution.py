@@ -22,6 +22,14 @@ SEARCH_CODE_RES = [
     re.compile(r"吱口令|支付宝口令|饿了么口令|美团口令|团口令"),
 ]
 SCAN_RE = re.compile(r"扫码|扫一扫|二维码|长按识别|识别图中|扫描")
+# 银行类线报（立减金、云闪付、信用卡活动……）：这类最爱贴二维码
+BANK_RE = re.compile(r"银行|建行|工行|农行|招行|交行|中行|浦发|邮储|中信|光大银|民生银|兴业|广发|华夏银|平安银|浙商|北京银|上海银|"
+                     r"农商|信用社|立减金|立减J|立减jin|银hang|云闪付|信用卡|xyk|储蓄卡|借记卡|数字人民币|数币|手机银行|掌银",
+                     re.I)
+
+
+def is_bank(text):
+    return bool(BANK_RE.search(text or ""))
 
 
 def find_search_code(text):

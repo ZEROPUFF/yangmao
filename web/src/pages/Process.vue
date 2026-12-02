@@ -50,6 +50,9 @@ const tab = ref('filter')
             <Opt title="提到扫码的不用原帖图片" desc="正文里有「扫码」「二维码」「长按识别」时，图里多半是别人的码，改用转链拿到的商品图">
               <Switch v-model="ui.filter.own.scan_no_images" />
             </Opt>
+            <Opt title="带二维码的整条不发" desc="正文提到扫码 / 二维码 / 长按识别，或原帖图片里识别出二维码（程序装了 opencv 才看图）。「银行类」只管带银行、立减金、云闪付、信用卡这类字的线报">
+              <Seg v-model="ui.filter.own.block_qr" :options="[['off', '不管'], ['bank', '银行类'], ['all', '所有线报']]" />
+            </Opt>
             <el-form label-position="top" style="margin-top:8px">
               <el-form-item label="放行的网站（不带推广归属的官方网站，链接照常发；一行一个域名，子域名也算）">
                 <el-input type="textarea" class="mono" v-model="ui._allowDomains" :rows="6" spellcheck="false" />
