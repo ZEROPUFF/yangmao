@@ -472,6 +472,91 @@ class StorageConfig(_Model):
     records_days: int = Field(30, ge=1, le=365)   # 每条线报的处理记录（数据页「处理记录」）保留天数
 
 
+# ---------------- 定时推送 ----------------
+
+class PushLink(_Model):
+    """定时推送里的一个领券入口。
+    meituan / eleme：按活动 ID 用折淘客生成（复用淘宝 SID），每天凌晨自动重新生成，失败沿用上次的；
+    manual：手填（滴滴、花小猪这类没有接口的），京东 / 淘宝 / 拼多多链接发送前会换成自己的推广链接。"""
+    enabled: bool = True
+    kind: Literal["meituan", "eleme", "manual"] = "manual"
+    name: str = ""          # 显示的名字，例如「美团外卖 天天神券」
+    act_id: str = ""        # 美团 actId / 饿了么 activity_id
+    # 美团：1 / 2 = H5 短链（QQ 里能点），5 = 团口令，4 = 小程序路径（QQ 里点不开，以后发微信用）
+    # 饿了么：tb_word = 淘宝口令（打开淘宝进闪购），ele_word = 闪购 App 口令，h5 = 网页短链
+    link_type: str = "1"
+    url: str = ""           # manual：链接或口令原文
+
+
+class PushSlot(_Model):
+    """一个时段：到点往发线报的群发一条。正文有多个版本时按顺序轮换。"""
+    enabled: bool = True
+    name: str = "新时段"
+    time: str = "08:00"
+    days: list[int] = Field(default_factory=lambda: [1, 2, 3, 4, 5, 6, 7])   # 星期几发：1=周一 … 7=周日
+    title: str = ""                                    # 第一行，加粗放大
+    texts: list[str] = Field(default_factory=list)     # 正文的几个版本，轮换着发；留空只发标题和领券入口
+    links: list[PushLink] = Field(default_factory=list)
+
+    @field_validator("time")
+    @classmethod
+    def _time(cls, v):
+        return _check_hhmm(v)
+
+    @field_validator("days")
+    @classmethod
+    def _days(cls, v):
+        if any(d not in range(1, 8) for d in v):
+            raise ValueError("星期只能是 1（周一）到 7（周日）")
+        return sorted(set(v))
+
+
+def _check_hhmm(v):
+    v = str(v or "").strip()
+    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
+        raise ValueError("时刻要写成 07:30 这样的 24 小时制")
+    return v
+
+
+def _ml(act, name, lt="1"):
+    return {"kind": "meituan", "name": name, "act_id": str(act), "link_type": lt}
+
+
+def _el(act, name, lt="tb_word"):
+    return {"kind": "eleme", "name": name, "act_id": str(act), "link_type": lt}
+
+
+_TAXI = {"kind": "manual", "name": "🚗 滴滴打车券", "url": ""}
+DEFAULT_PUSH_SLOTS = [
+    {"name": "早餐和打车", "time": "07:30", "title": "☀️ 早上好，出门先领券",
+     "texts": ["早餐咖啡别原价，先领红包再下单", "上班路上点份早餐，领完券再付款更划算"],
+     "links": [_ml(33, "🍱 美团外卖 天天神券"), _el(10144, "🛵 淘宝闪购 天天领红包"), _TAXI]},
+    {"name": "午餐外卖", "time": "11:00", "title": "🍱 午饭时间，外卖红包先领",
+     "texts": ["点外卖前先领一圈红包，能叠加的都叠上", "午饭别原价，先领券"],
+     "links": [_ml(33, "🍱 美团外卖 天天神券"), _ml(7, "🎉 美团外卖节"), _el(10144, "🛵 淘宝闪购 天天领红包"),
+               _el(12698, "🛍️ 闪购品牌日")]},
+    {"name": "晚餐和下班打车", "time": "17:30", "title": "🌆 下班啦，晚饭和打车券",
+     "texts": ["下班打车、点晚饭，先领券", "晚饭点外卖记得先领红包"],
+     "links": [_ml(33, "🍱 美团外卖 天天神券"), _el(10144, "🛵 淘宝闪购 天天领红包"), _TAXI]},
+    {"name": "夜宵", "time": "21:00", "title": "🌙 夜宵时间",
+     "texts": ["饿了就点，闪购红包先领", "夜宵、零食、日用品，闪购半小时送到"],
+     "links": [_ml(273, "⚡ 美团闪购红包"), _el(12698, "🛍️ 闪购品牌日"), _el(10144, "🛵 淘宝闪购 天天领红包")]},
+]
+
+
+class ScheduleConfig(_Model):
+    """定时推送：按时段往发线报的群发固定的领券入口（早餐、外卖、打车……）。汇总模式下照发，不进汇总。"""
+    enabled: bool = False
+    slots: list[PushSlot] = Field(default_factory=lambda: [PushSlot(**x) for x in DEFAULT_PUSH_SLOTS])
+    refresh_at: str = "04:00"                     # 每天几点重新生成美团 / 饿了么链接
+    late_minutes: int = Field(30, ge=1, le=240)   # 程序重启错过了时刻，晚多久以内还补发
+
+    @field_validator("refresh_at")
+    @classmethod
+    def _refresh_at(cls, v):
+        return _check_hhmm(v)
+
+
 class Settings(_Model):
     qq: QQConfig = Field(default_factory=QQConfig)
     server: ServerConfig = Field(default_factory=ServerConfig)
@@ -484,6 +569,7 @@ class Settings(_Model):
     text_replace: TextReplaceConfig = Field(default_factory=TextReplaceConfig)   # 变体还原 / 发出前替换
     storage: StorageConfig = Field(default_factory=StorageConfig)               # 处理记录保留多久
     classify: ClassifyConfig = Field(default_factory=ClassifyConfig)            # 商品分类
+    schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)            # 定时推送
 
 
 class ConfigError(Exception):

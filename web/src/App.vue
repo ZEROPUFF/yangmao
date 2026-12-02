@@ -14,6 +14,7 @@ import Data from './pages/Data.vue'
 import Shots from './pages/Shots.vue'
 import Stats from './pages/Stats.vue'
 import Groups from './pages/Groups.vue'
+import Schedule from './pages/Schedule.vue'
 
 // 菜单分三组：看运行情况的、改设置的、额外工具
 const sections = [
@@ -27,6 +28,7 @@ const sections = [
     { id: 'rules', name: '规则', comp: Rules },
     { id: 'process', name: '消息处理', comp: Process },
     { id: 'groups', name: '群和汇总', comp: Groups },
+    { id: 'schedule', name: '定时推送', comp: Schedule },
     { id: 'ai', name: 'AI', comp: Ai },
     { id: 'connect', name: '连接与账号', comp: Connect },
   ] },
@@ -80,6 +82,7 @@ onBeforeUnmount(() => {
               <span>{{ t.name }}</span>
               <span class="badge" v-if="t.id === 'home' && warnings.length">{{ warnings.length }}</span>
               <span class="tag" v-if="t.id === 'groups' && ui && ui.send.mode === 'digest'">汇总</span>
+              <span class="tag" v-if="t.id === 'schedule' && ui && ui.schedule.enabled">开</span>
             </button>
           </template>
         </nav>

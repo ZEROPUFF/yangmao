@@ -16,6 +16,7 @@ from .paths import ADMIN_DIST_DIR
 from .pipeline import Pipeline
 from .qq.api import QQClient, TokenManager
 from .qq.gateway import run_gateway
+from .schedule import ScheduleRunner
 from .scheduler import Scheduler
 from .services import Services
 from .settings import ConfigError, ConfigStore
@@ -38,10 +39,13 @@ def create_app(config: ConfigStore) -> FastAPI:
         )
         scheduler = Scheduler(svc, Pipeline(), sources)
         digest = DigestSender(svc)
+        pushes = ScheduleRunner(svc)
         app.state.svc = svc
         app.state.scheduler = scheduler
         app.state.digest = digest
-        tasks = [asyncio.create_task(run_gateway(svc, tokens)), asyncio.create_task(digest.run()), *scheduler.start()]
+        app.state.pushes = pushes
+        tasks = [asyncio.create_task(run_gateway(svc, tokens)), asyncio.create_task(digest.run()),
+                 asyncio.create_task(pushes.run()), *scheduler.start()]
         try:
             yield
         finally:

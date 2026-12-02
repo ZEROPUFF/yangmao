@@ -57,13 +57,9 @@ CATEGORY_ICONS = {
     "数码": "🔌", "生鲜果蔬": "🥬",
 }
 RULE = "━━━━━━━━━━━━"
-# QQ 的 Markdown 不能改字体颜色，编号用彩色 emoji 拼出来：A07 → 🅰️0️⃣7️⃣（A、B 是红底方块，数字是蓝底方块）
-_LETTER_BADGES = {"A": "🅰️", "B": "🅱️"}
-
-
 def code_badge(code):
-    letter, digits = code[:1], code[1:]
-    return _LETTER_BADGES.get(letter, letter) + "".join(d + "\ufe0f\u20e3" for d in digits)
+    """编号的显示：【A07】。Markdown 里再加粗。"""
+    return f"【{code}】"
 
 
 def compose_digest(s, rows, start, end):
@@ -78,7 +74,7 @@ def compose_digest(s, rows, start, end):
     title = obfuscate(s, f"线报汇总 {span}")
     text = [RULE, f"📢【{title}】共 {len(rows)} 条", RULE]
     first = rows[0]["code"]
-    md = [f"# 📢 {md_escape(title)}", f"共 **{len(rows)}** 条 · {code_badge(first)} 就发 **{first}**"]
+    md = [f"# 📢 {md_escape(title)}", f"共 **{len(rows)}** 条 · 想要哪条 @我 发编号，例如 **{first}**"]
     shown = 0
     for main, items in order:
         name = "其他" if main == UNKNOWN else main
@@ -93,7 +89,7 @@ def compose_digest(s, rows, start, end):
             price = obfuscate(s, _price_text(r)) if _price_text(r) else ""
             badge = code_badge(r["code"])
             text.append(f"{badge} {name_part} {price}".rstrip())
-            md.append(f"{badge} {md_escape(name_part)}" + (f" **{md_escape(price)}**" if price else ""))
+            md.append(f"**{badge}** {md_escape(name_part)}" + (f" **{md_escape(price)}**" if price else ""))
     if shown < len(rows):
         more = f"……还有 {len(rows) - shown} 条，@我 发编号也能取"
         text += ["", more]

@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from .. import shots
 from ..digest import compose_digest
+from ..schedule import build_slot, refresh_all, send_slot
 from ..stats import build_stats
 from ..integrations.ai import chat
 from ..integrations.convert import convert_one
@@ -27,7 +28,8 @@ from ..pipeline.replace import obfuscate
 from ..pipeline.steps import AIReview, MatchRules, Normalize, QualityGate
 from ..settings import (
     DEFAULT_AFF_PARAMS, DEFAULT_AFF_TEXT_PATTERNS, DEFAULT_AFF_URL_PATTERNS, DEFAULT_LAYOUT_PROMPT,
-    DEFAULT_NOISE_PATTERNS, DEFAULT_NORMALIZE_MAP, DEFAULT_OBFUSCATE_MAP, DEFAULT_REVIEW_PROMPT, AIProfile, Settings,
+    DEFAULT_NOISE_PATTERNS, DEFAULT_NORMALIZE_MAP, DEFAULT_OBFUSCATE_MAP, DEFAULT_PUSH_SLOTS, DEFAULT_REVIEW_PROMPT,
+    AIProfile, PushSlot, Settings,
 )
 from ..sources.base import Item
 from .util import get_svc, read_body
@@ -167,6 +169,13 @@ def config_warnings(s: Settings) -> list[str]:
         out.append("京东转链开着，但没填京东 unionId")
     if c.enabled and c.taobao.enabled and not (c.taobao.sid and c.taobao.pid):
         out.append("淘宝转链开着，但淘宝 SID 或 PID 没填")
+    sch = s.schedule
+    if sch.enabled and not (c.zhetaoke.appkey and c.taobao.sid) and any(
+            l.kind != "manual" for slot in sch.slots for l in slot.links):
+        out.append("定时推送里有美团 / 饿了么入口，但没填折淘客 AppKey 或淘宝 SID，这些入口生成不了")
+    names = [slot.name for slot in sch.slots]
+    if len(set(names)) != len(names):
+        out.append("定时推送有重名的时段，每段每天只发一次是按名字记的，重名的只会发其中一个")
     lp = c.taobao.landing
     if lp.enabled and not (lp.base_url.startswith("https://") and lp.api_token):
         out.append("领券落地页开着，但 Worker 地址（要 https://）或密钥没填，先照常发淘口令")
@@ -195,6 +204,7 @@ async def get_settings(request: Request):
             "aff_params": DEFAULT_AFF_PARAMS,
             "aff_url_patterns": DEFAULT_AFF_URL_PATTERNS,
             "aff_text_patterns": DEFAULT_AFF_TEXT_PATTERNS,
+            "push_slots": DEFAULT_PUSH_SLOTS,
         },
     }
 
@@ -307,6 +317,49 @@ async def digest_send_now(request: Request):
     if not n:
         return {"ok": False, "error": "没有攒着的线报"}
     return {"ok": ok, "count": n, "error": "" if ok else "发送失败，看日志"}
+
+
+# ---------------- 定时推送 ----------------
+# 预览和「立即发一次」用页面上正在编辑的那一段（不用先保存）；其他设置用已保存的
+
+def _slot_from_body(body):
+    try:
+        return PushSlot.model_validate(body.get("slot") or {}), None
+    except ValidationError as e:
+        return None, JSONResponse({"ok": False, "error": "时段设置不对：" + "；".join(
+            f"{'.'.join(str(x) for x in err['loc'])} {err['msg']}" for err in e.errors())}, status_code=400)
+
+
+@router.get("/api/schedule/state")
+async def schedule_state(request: Request):
+    return request.app.state.pushes.state(get_svc(request).config.get())
+
+
+@router.post("/api/schedule/preview")
+async def schedule_preview(request: Request):
+    svc = get_svc(request)
+    slot, err = _slot_from_body(await read_body(request))
+    if err:
+        return err
+    text, md, n = await build_slot(svc, svc.config.get(), slot)
+    return {"ok": True, "text": text, "markdown": md, "entries": n}
+
+
+@router.post("/api/schedule/send-now")
+async def schedule_send_now(request: Request):
+    svc = get_svc(request)
+    slot, err = _slot_from_body(await read_body(request))
+    if err:
+        return err
+    ok = await send_slot(svc, svc.config.get(), slot, rotate=False)
+    return {"ok": ok, "error": "" if ok else "发送失败，看日志"}
+
+
+@router.post("/api/schedule/refresh")
+async def schedule_refresh(request: Request):
+    svc = get_svc(request)
+    ok, bad = await refresh_all(svc, svc.config.get())
+    return {"ok": True, "refreshed": ok, "failed": bad}
 
 
 @router.get("/api/stats")

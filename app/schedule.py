@@ -1,0 +1,219 @@
+"""定时推送：按时段（早餐、午饭、下班、夜宵……）往发线报的群发固定的领券入口。
+
+- 配置在 config.json 的 schedule：每段有时刻、星期、标题、几个轮换的正文版本、领券入口列表；
+- 美团 / 饿了么入口按活动 ID 用折淘客生成，结果存在 data.db 的 kv 表。每天 refresh_at（默认 4:00）重新生成，
+  失败沿用上次的，并写日志；
+- 手填的入口和正文里的京东 / 淘宝 / 拼多多链接，发送前换成自己的推广链接（淘宝开了领券落地页就用落地页）；
+- 发送是主动消息，只发到发线报的群；汇总模式下照发，不进汇总。程序重启错过了时刻，late_minutes 以内补发，
+  每段每天只发一次（记在 kv 表）。
+"""
+
+import asyncio
+import re
+import time
+from datetime import datetime
+
+from .integrations.convert import convert_one
+from .integrations.landing import apply_landing
+from .integrations.locallife import make_life_link
+from .log import log
+from .pipeline.compose import md_escape, md_link
+from .pipeline.replace import obfuscate
+from .pipeline.text import URL_RE
+from .qq.api import explain
+
+LINK_MAX_AGE = 20 * 3600     # 生成的美团 / 饿了么链接最多用多久就重新生成（每天凌晨也会统一刷新一次）
+RETRY_SECONDS = 300          # 发送失败多久后重试（还在补发时间内的话）
+
+
+def _today(now=None):
+    return datetime.fromtimestamp(now or time.time()).strftime("%Y-%m-%d")
+
+
+def _at(now, hhmm):
+    """今天 hh:mm 的时间戳。"""
+    t = datetime.fromtimestamp(now)
+    h, m = (int(x) for x in hhmm.split(":"))
+    return t.replace(hour=h, minute=m, second=0, microsecond=0).timestamp()
+
+
+def _link_key(link):
+    return f"life:{link.kind}:{link.act_id}:{link.link_type}"
+
+
+async def life_link(svc, s, link, force=False):
+    """美团 / 饿了么入口的当前链接：{"value", "desc"}，生成失败用上次的；都没有返回 None。"""
+    key = _link_key(link)
+    cached, at = svc.store.kv_get(key)
+    if cached and not force and time.time() - at < LINK_MAX_AGE:
+        return cached
+    try:
+        fresh = await make_life_link(svc.http, s, link.kind, link.act_id, link.link_type)
+        svc.store.kv_set(key, fresh)
+        return fresh
+    except Exception as e:  # noqa: BLE001
+        log(f"定时推送：「{link.name}」生成链接失败（{e}）" + ("，沿用上次的" if cached else ""))
+        return cached
+
+
+async def refresh_all(svc, s):
+    """重新生成所有时段用到的美团 / 饿了么链接。返回 (成功数, 失败数)。"""
+    seen, ok, bad = set(), 0, 0
+    for slot in s.schedule.slots:
+        for link in slot.links:
+            if link.kind == "manual" or not link.act_id or _link_key(link) in seen:
+                continue
+            seen.add(_link_key(link))
+            _, before = svc.store.kv_get(_link_key(link))
+            await life_link(svc, s, link, force=True)
+            _, after = svc.store.kv_get(_link_key(link))
+            ok, bad = (ok + 1, bad) if after > before else (ok, bad + 1)
+    log(f"定时推送：领券链接已刷新，成功 {ok} 个" + (f"，失败 {bad} 个（沿用上次的）" if bad else ""))
+    return ok, bad
+
+
+async def convert_text(svc, s, text, ref):
+    """把文字里的京东 / 淘宝 / 拼多多链接换成自己的推广链接（淘宝：落地页 > 口令 > 链接）。其他链接原样。"""
+    out, last = [], 0
+    for m in URL_RE.finditer(text or ""):
+        url = m.group(0).rstrip(".,;:!?)")
+        conv = await convert_one(svc.http, s, url, ref)
+        await apply_landing(svc.http, s, conv, ref)
+        if conv.url and not conv.drop_link:
+            new = conv.url
+        elif conv.extra:
+            new = conv.extra
+        else:
+            new = url
+        out += [text[last:m.start()], new]
+        last = m.start() + len(url)
+    out.append((text or "")[last:])
+    return "".join(out)
+
+
+async def slot_entries(svc, s, slot):
+    """一个时段要发的领券入口：[(名字, 说明, 链接或口令)]。没生成出来、没填的跳过。"""
+    entries = []
+    for link in slot.links:
+        if not link.enabled:
+            continue
+        if link.kind == "manual":
+            if link.url.strip():
+                entries.append((link.name, "", await convert_text(svc, s, link.url.strip(), f"定时推送「{slot.name}」")))
+            continue
+        got = await life_link(svc, s, link)
+        if got and got.get("value"):
+            entries.append((link.name, got.get("desc") or "", got["value"]))
+    return entries
+
+
+def _is_url(v):
+    return bool(re.match(r"^https?://\S+$", v))
+
+
+def render_slot(s, slot, body, entries):
+    """组装消息 → (纯文字, Markdown)。标题、正文、入口名字按 obfuscate 替换，链接和口令原样。"""
+    title = obfuscate(s, slot.title or slot.name)
+    text, md = [f"【{title}】"], [f"# {md_escape(title)}"]
+    if body.strip():
+        b = obfuscate(s, body.strip())
+        text.append(b)
+        md.append(md_escape(b))
+    for name, desc, value in entries:
+        head = obfuscate(s, f"{name} {desc}".strip())
+        text += ["", head, value]
+        md += ["", f"**{md_escape(head)}**", md_link(value) if _is_url(value) else md_escape(value)]
+    return "\n".join(text), "\n".join(md)
+
+
+async def build_slot(svc, s, slot, rotate_index=None):
+    """返回 (纯文字, Markdown, 条目数)。rotate_index 为 None 时用当前轮到的版本。"""
+    texts = [t for t in slot.texts if t.strip()]
+    if rotate_index is None:
+        rotate_index, _ = svc.store.kv_get(f"schedule:rot:{slot.name}", 0)
+    body = texts[rotate_index % len(texts)] if texts else ""
+    body = await convert_text(svc, s, body, f"定时推送「{slot.name}」") if body else ""
+    entries = await slot_entries(svc, s, slot)
+    text, md = render_slot(s, slot, body, entries)
+    return text, md, len(entries)
+
+
+async def send_slot(svc, s, slot, rotate=True):
+    """发一次，成功返回 True。Markdown 失败改发纯文字。"""
+    gid = s.qq.group_openid
+    if not gid:
+        log(f"定时推送「{slot.name}」：还没设发线报的群，先不发")
+        return False
+    text, md, n = await build_slot(svc, s, slot)
+    if not n and not any(t.strip() for t in slot.texts):
+        log(f"定时推送「{slot.name}」：没有可发的领券入口和正文，跳过")
+        return True
+    status, resp = await svc.qq.send_markdown(gid, md)
+    if status not in (200, 201):
+        log(f"定时推送「{slot.name}」Markdown 发送失败 HTTP {status} {str(resp)[:160]}，改发纯文字")
+        status, resp = await svc.qq.send_text(gid, text)
+    ok = status in (200, 201)
+    log(f"定时推送「{slot.name}」（{n} 个入口）发到群 {gid[:10]}… 结果: HTTP {status} {str(resp)[:160]}"
+        + ("" if ok else explain(resp)))
+    if ok and rotate:
+        idx, _ = svc.store.kv_get(f"schedule:rot:{slot.name}", 0)
+        svc.store.kv_set(f"schedule:rot:{slot.name}", int(idx) + 1)
+    return ok
+
+
+class ScheduleRunner:
+    def __init__(self, svc):
+        self.svc = svc
+        self.retry_after = {}
+        self._lock = asyncio.Lock()
+
+    def due(self, s, now):
+        """现在该发的时段。"""
+        out = []
+        weekday = datetime.fromtimestamp(now).isoweekday()
+        for slot in s.schedule.slots:
+            if not slot.enabled or weekday not in slot.days:
+                continue
+            at = _at(now, slot.time)
+            if not (at <= now <= at + s.schedule.late_minutes * 60):
+                continue
+            last, _ = self.svc.store.kv_get(f"schedule:sent:{slot.name}")
+            if last == _today(now) or now < self.retry_after.get(slot.name, 0):
+                continue
+            out.append(slot)
+        return out
+
+    async def tick(self):
+        s = self.svc.config.get()
+        if not s.schedule.enabled:
+            return
+        now = time.time()
+        refreshed, _ = self.svc.store.kv_get("schedule:refreshed")
+        if refreshed != _today(now) and now >= _at(now, s.schedule.refresh_at):
+            self.svc.store.kv_set("schedule:refreshed", _today(now))
+            await refresh_all(self.svc, s)
+        for slot in self.due(s, now):
+            async with self._lock:
+                if await send_slot(self.svc, s, slot):
+                    self.svc.store.kv_set(f"schedule:sent:{slot.name}", _today(now))
+                else:
+                    self.retry_after[slot.name] = now + RETRY_SECONDS
+
+    async def run(self):
+        while True:
+            try:
+                await self.tick()
+            except Exception as e:  # noqa: BLE001
+                log(f"定时推送出错: {type(e).__name__}: {e}")
+            await asyncio.sleep(20)
+
+    def state(self, s):
+        """管理台显示用：每段今天发了没有、下一个版本是第几个。"""
+        today = _today()
+        out = {}
+        for slot in s.schedule.slots:
+            last, at = self.svc.store.kv_get(f"schedule:sent:{slot.name}")
+            rot, _ = self.svc.store.kv_get(f"schedule:rot:{slot.name}", 0)
+            out[slot.name] = {"sent_today": last == today, "last_date": last or "", "last_at": at, "rotation": rot}
+        refreshed, at = self.svc.store.kv_get("schedule:refreshed")
+        return {"slots": out, "refreshed_at": at}

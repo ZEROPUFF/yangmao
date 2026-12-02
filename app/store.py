@@ -67,9 +67,33 @@ class Store:
             " openid TEXT PRIMARY KEY, first_at REAL NOT NULL, last_at REAL NOT NULL, last_event TEXT,"
             " last_text TEXT, last_text_at REAL, events INTEGER NOT NULL DEFAULT 0)"
         )
+        # 杂项键值：定时推送的领券链接缓存、每段上次发送的日期、轮换到第几个版本
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at REAL NOT NULL)"
+        )
         self._db.commit()
         self._last_cleanup = 0
         self._migrate_legacy_seen()
+
+    def kv_get(self, key, default=None):
+        """返回 (值, 更新时间)；没有返回 (default, 0)。值按 JSON 存取。"""
+        with self._lock:
+            row = self._db.execute("SELECT value, updated_at FROM kv WHERE key = ?", (key,)).fetchone()
+        if not row:
+            return default, 0
+        try:
+            return json.loads(row[0]), row[1]
+        except ValueError:
+            return default, 0
+
+    def kv_set(self, key, value):
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO kv (key, value, updated_at) VALUES (?, ?, ?)"
+                " ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                (key, json.dumps(value, ensure_ascii=False), time.time()),
+            )
+            self._db.commit()
 
     def get_cursor(self, source):
         with self._lock:
