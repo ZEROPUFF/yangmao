@@ -112,6 +112,8 @@ async def slot_entries(svc, s, slot):
 
 PICK_REUSE_HOURS = 20        # 选过的线报多久内不再选（免得早上、中午连着出现同一条）
 PICK_LINK_CACHE = 12 * 3600  # 选品转好的链接缓存多久
+PICK_PARALLEL = 5            # 选品同时转几条
+PICK_TIMEOUT = 15            # 每条选品转链最多等几秒，超时就不选这条
 
 
 async def pick_link(svc, s, row):
@@ -164,18 +166,20 @@ async def slot_picks(svc, s, slot):
     used, _ = svc.store.kv_get("schedule:picked", {})
     used = {k: v for k, v in (used or {}).items() if now - v < PICK_REUSE_HOURS * 3600}
     cands = match_picks(s, slot, svc.store.recent_good_posts(now - slot.pick_hours * 3600), used)
-    out = []
-    for r in cands:
-        if len(out) >= slot.pick_max:
-            break
-        try:
-            link = await pick_link(svc, s, r)
-        except Exception as e:  # noqa: BLE001
-            log(f"时段选品「{r['title'][:20]}」取链接出错，跳过: {type(e).__name__}: {e}")
-            continue
-        if link:
-            out.append((r, link))
-    return out
+    # 多拿一些候选（有的取不到链接），并行转链，每条限时，免得一条卡住拖慢整段
+    cands = cands[: slot.pick_max * 2]
+    sem = asyncio.Semaphore(PICK_PARALLEL)
+
+    async def one(r):
+        async with sem:
+            try:
+                return await asyncio.wait_for(pick_link(svc, s, r), PICK_TIMEOUT)
+            except Exception as e:  # noqa: BLE001
+                log(f"时段选品「{(r.get('title') or '')[:20]}」取链接{'超时' if isinstance(e, asyncio.TimeoutError) else '出错'}，跳过: {e}")
+                return None
+
+    links = await asyncio.gather(*(one(r) for r in cands))
+    return [(r, l) for r, l in zip(cands, links) if l][: slot.pick_max]
 
 
 def mark_picked(svc, picks):

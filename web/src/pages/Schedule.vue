@@ -55,15 +55,29 @@ async function removeScene(i) {
   const name = ui.value._scenes[i].name
   if (!(await ask({ title: '删除场景', message: '删除「' + name + '」？用到它的时段会不再附这类线报。', okText: '删除', danger: true }))) return
   ui.value._scenes.splice(i, 1)
-  sch().slots.forEach(x => { x.scenes = x.scenes.filter(n => n !== name) })
+  sch().slots.forEach(x => { x.scenes = (x.scenes || []).filter(n => n !== name) })
 }
 
-const preview = ref({ open: false, title: '', text: '', loading: false })
+const preview = ref({ open: false, title: '', text: '', loading: false, waited: 0 })
+let previewTimer = null
 async function doPreview(slot) {
-  preview.value = { open: true, title: slot.name, text: '', loading: true }
-  const { data } = await api('POST', '/api/schedule/preview', { slot: clone(slot), scenes: scenesBody() })
-  preview.value.loading = false
-  preview.value.text = data.ok ? data.text + (slot.scenes.length && !data.picks ? '\n\n（最近 ' + slot.pick_hours + ' 小时没有命中场景的线报，所以没附选品）' : '') : (data.error || '预览失败')
+  preview.value = { open: true, title: slot.name, text: '', loading: true, waited: 0 }
+  clearInterval(previewTimer)
+  previewTimer = setInterval(() => { preview.value.waited++ }, 1000)
+  try {
+    const { status, data } = await api('POST', '/api/schedule/preview', { slot: clone(slot), scenes: scenesBody() })
+    if (data.ok) {
+      const scenes = slot.scenes || []
+      preview.value.text = data.text + (scenes.length && !data.picks ? '\n\n（最近 ' + slot.pick_hours + ' 小时没有命中场景的线报，所以没附选品）' : '')
+    } else {
+      preview.value.text = '预览失败：' + (data.error || ('HTTP ' + status + '，看日志页有没有报错'))
+    }
+  } catch (e) {
+    preview.value.text = '预览失败：' + e.message
+  } finally {
+    clearInterval(previewTimer)
+    preview.value.loading = false
+  }
 }
 const sending = ref('')
 async function sendNow(slot) {
@@ -210,7 +224,7 @@ watch(() => props.active, v => { if (v) loadState() }, { immediate: true })
     </div>
 
     <el-dialog v-model="preview.open" :title="'预览 · ' + preview.title" width="520px">
-      <div v-if="preview.loading" class="hint">正在生成领券链接…</div>
+      <div v-if="preview.loading" class="hint">正在生成领券链接和选品…已等 {{ preview.waited }} 秒（选品要转链，第一次可能要十几秒，之后有缓存会快）</div>
       <pre v-else class="d-pre">{{ preview.text }}</pre>
       <div class="hint" style="margin-top:6px">这是纯文字版；群里发的是 Markdown，标题更大、链接可点</div>
     </el-dialog>

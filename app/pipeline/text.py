@@ -26,6 +26,34 @@ def add_scheme(raw):
     return _BARE_LINK_RE.sub(r"https://\1", raw or "")
 
 
+# 微信小程序链接：mp://xxxx、#小程序://美团外卖/xxxx。QQ 里点不开，发到 QQ 前删掉
+WECHAT_LINK_RE = re.compile(r"(?:#小程序://[^\s]+|mp://[A-Za-z0-9_\-./?=&%]+)")
+# 删掉链接后一行只剩这些（序号、箭头、标点、空白）就整行去掉
+_LEFTOVER_RE = re.compile(r"^[\s❶-❿①-⑳➀-➉⓵-⓾\d.、:：,，;；)）(（\-—~>»→👉🔗]*$")
+
+
+def strip_wechat_links(raw):
+    """删掉正文里的微信小程序链接。返回 (新正文, 删掉了几个)。
+    链接单独一行（含「❶」这类序号）的整行去掉；和文字在同一行的只删链接本身。"""
+    if not raw or ("mp://" not in raw and "小程序://" not in raw):
+        return raw or "", 0
+    removed, rows = 0, []   # rows: [行文字, 这一行是不是整行删掉的]
+    for line in raw.split("\n"):
+        new, n = WECHAT_LINK_RE.subn("", line)
+        removed += n
+        rows.append((line, True) if n and _LEFTOVER_RE.match(new) else (new.rstrip() if n else line, False))
+    # 「美团外卖🍱随机领28-13」下面紧跟的全是删掉的小程序链接：这行说明也没用了，一起去掉
+    lines = []
+    for i, (line, dropped) in enumerate(rows):
+        if dropped:
+            continue
+        nxt = rows[i + 1][1] if i + 1 < len(rows) else False
+        if nxt and line.strip() and not has_actionable(line):
+            continue
+        lines.append(line)
+    return "\n".join(lines), removed
+
+
 def has_actionable(raw):
     """正文里有没有群成员能直接用的东西：链接、淘口令/京口令、微信小程序标记。"""
     if not raw:

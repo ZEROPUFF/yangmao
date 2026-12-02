@@ -10,6 +10,10 @@ class QualityGate(Step):
     async def run(self, ctx, svc):
         s, item, rule = ctx.settings, ctx.item, ctx.rule
         raw = item.text
+        # 原帖的入口全是微信小程序（mp:// 这类，已在整理那步删掉），QQ 群友点不开，不管规则允不允许纯文字都不发
+        if ctx.wechat_removed and not has_actionable(raw):
+            return Skip(f"{item.ref} 入口只有微信小程序链接（{ctx.wechat_removed} 个），QQ 里用不了，跳过",
+                        code="wechat_only")
         allow_text_only = rule.allow_text_only if rule.allow_text_only is not None else not s.filter.skip_no_action
         if not allow_text_only and not has_actionable(raw):
             return Skip(f"{item.ref} 无链接/口令/小程序，纯文字跳过", code="text_only")
