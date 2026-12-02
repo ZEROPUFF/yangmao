@@ -173,6 +173,10 @@ def config_warnings(s: Settings) -> list[str]:
     if sch.enabled and not (c.zhetaoke.appkey and c.taobao.sid) and any(
             l.kind != "manual" for slot in sch.slots for l in slot.links):
         out.append("定时推送里有美团 / 饿了么入口，但没填折淘客 AppKey 或淘宝 SID，这些入口生成不了")
+    for slot in sch.slots:
+        missing = [n for n in slot.scenes if n not in sch.scenes]
+        if missing:
+            out.append(f"定时推送「{slot.name}」用的场景「{'、'.join(missing)}」不存在（可能改了名字），这部分不会附线报")
     names = [slot.name for slot in sch.slots]
     if len(set(names)) != len(names):
         out.append("定时推送有重名的时段，每段每天只发一次是按名字记的，重名的只会发其中一个")
@@ -335,23 +339,35 @@ async def schedule_state(request: Request):
     return request.app.state.pushes.state(get_svc(request).config.get())
 
 
+def _with_scenes(s, body):
+    """页面上还没保存的场景词组也用上（预览、立即发）。"""
+    scenes = body.get("scenes")
+    if not isinstance(scenes, dict):
+        return s
+    s = s.model_copy(deep=True)
+    s.schedule.scenes = {str(k): [str(w) for w in (v or []) if str(w).strip()] for k, v in scenes.items()}
+    return s
+
+
 @router.post("/api/schedule/preview")
 async def schedule_preview(request: Request):
     svc = get_svc(request)
-    slot, err = _slot_from_body(await read_body(request))
+    body = await read_body(request)
+    slot, err = _slot_from_body(body)
     if err:
         return err
-    text, md, n = await build_slot(svc, svc.config.get(), slot)
-    return {"ok": True, "text": text, "markdown": md, "entries": n}
+    text, md, n, picks = await build_slot(svc, _with_scenes(svc.config.get(), body), slot)
+    return {"ok": True, "text": text, "markdown": md, "entries": n, "picks": len(picks)}
 
 
 @router.post("/api/schedule/send-now")
 async def schedule_send_now(request: Request):
     svc = get_svc(request)
-    slot, err = _slot_from_body(await read_body(request))
+    body = await read_body(request)
+    slot, err = _slot_from_body(body)
     if err:
         return err
-    ok = await send_slot(svc, svc.config.get(), slot, rotate=False)
+    ok = await send_slot(svc, _with_scenes(svc.config.get(), body), slot, rotate=False)
     return {"ok": ok, "error": "" if ok else "发送失败，看日志"}
 
 

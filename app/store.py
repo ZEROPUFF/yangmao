@@ -129,6 +129,15 @@ class Store:
                 (since,),
             ).fetchall()
 
+    def recent_good_posts(self, since):
+        """since 之后发出去或进了汇总的线报（时段选品的候选），新的在前。"""
+        with self._lock:
+            cur = self._db.execute(
+                "SELECT id, source, source_id, title, raw, price, price_per_unit, goods_main, goods_sub, created_at"
+                " FROM posts WHERE code IN ('sent', 'queued') AND created_at >= ? ORDER BY created_at DESC", (since,))
+            cols = [c[0] for c in cur.description]
+            return [dict(zip(cols, r)) for r in cur.fetchall()]
+
     # ---- 处理记录 ----
 
     def save_post(self, rec, keep_days=30):

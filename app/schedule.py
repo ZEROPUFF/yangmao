@@ -13,13 +13,14 @@ import re
 import time
 from datetime import datetime
 
+from .digest import _price_text, _short_title
 from .integrations.convert import convert_one
 from .integrations.landing import apply_landing
 from .integrations.locallife import make_life_link
 from .log import log
 from .pipeline.compose import md_escape, md_link
 from .pipeline.replace import obfuscate
-from .pipeline.text import URL_RE
+from .pipeline.text import TKL_TEXT_RE, URL_RE, extract_links
 from .qq.api import explain
 
 LINK_MAX_AGE = 20 * 3600     # 生成的美团 / 饿了么链接最多用多久就重新生成（每天凌晨也会统一刷新一次）
@@ -107,11 +108,96 @@ async def slot_entries(svc, s, slot):
     return entries
 
 
+# ---------------- 时段选品 ----------------
+
+PICK_REUSE_HOURS = 20        # 选过的线报多久内不再选（免得早上、中午连着出现同一条）
+PICK_LINK_CACHE = 12 * 3600  # 选品转好的链接缓存多久
+
+
+async def pick_link(svc, s, row):
+    """一条线报放进选品时用的链接：第一个链接转成自己的推广链接（淘宝：落地页 > 口令）；没链接用原帖口令。"""
+    key = f"pick:link:{row['id']}"
+    cached, at = svc.store.kv_get(key)
+    if cached and time.time() - at < PICK_LINK_CACHE:
+        return cached
+    raw = row.get("raw") or ""
+    links = [u for u, is_shop in extract_links(raw) if not is_shop]
+    value = None
+    if links:
+        value = (await convert_text(svc, s, links[0], f"时段选品「{(row.get('title') or '')[:20]}」")).strip()
+    else:
+        m = TKL_TEXT_RE.search(raw)
+        if m:
+            value = f"复制口令打开淘宝：{m.group(0)}"
+    if value:
+        svc.store.kv_set(key, value)
+    return value
+
+
+def _title_key(title):
+    """同一个活动好几个人发：标题去掉空格、数字和符号后，前 14 个字一样就算同一条。"""
+    return re.sub(r"[\W\d_]+", "", (title or "").lower())[:14]
+
+
+def match_picks(s, slot, rows, used):
+    """候选线报里挑出命中这个时段场景词的：去掉最近选过的、标题重复的，按价格从低到高（没价格的排后面）。"""
+    words = [w.lower() for sc in slot.scenes for w in s.schedule.scenes.get(sc, []) if w.strip()]
+    if not words:
+        return []
+    out, seen = [], set()
+    for r in rows:
+        t = (r.get("title") or "").replace(" ", "").lower()
+        key = _title_key(t)
+        if not any(w in t for w in words) or key in used or key in seen:
+            continue
+        seen.add(key)
+        out.append(r)
+    out.sort(key=lambda r: (r.get("price") is None, r.get("price") or 0))
+    return out
+
+
+async def slot_picks(svc, s, slot):
+    """这个时段要附上的线报：[(行, 链接)]，最多 slot.pick_max 条。没设场景或没命中返回 []。"""
+    if not slot.scenes:
+        return []
+    now = time.time()
+    used, _ = svc.store.kv_get("schedule:picked", {})
+    used = {k: v for k, v in (used or {}).items() if now - v < PICK_REUSE_HOURS * 3600}
+    cands = match_picks(s, slot, svc.store.recent_good_posts(now - slot.pick_hours * 3600), used)
+    out = []
+    for r in cands:
+        if len(out) >= slot.pick_max:
+            break
+        try:
+            link = await pick_link(svc, s, r)
+        except Exception as e:  # noqa: BLE001
+            log(f"时段选品「{r['title'][:20]}」取链接出错，跳过: {type(e).__name__}: {e}")
+            continue
+        if link:
+            out.append((r, link))
+    return out
+
+
+def mark_picked(svc, picks):
+    now = time.time()
+    used, _ = svc.store.kv_get("schedule:picked", {})
+    used = {k: v for k, v in (used or {}).items() if now - v < PICK_REUSE_HOURS * 3600}
+    used.update({_title_key(r.get("title")): now for r, _ in picks})
+    svc.store.kv_set("schedule:picked", used)
+
+
+def _pick_line(s, r):
+    price = _price_text({"price": r.get("price"), "per_unit": r.get("price_per_unit")})
+    return obfuscate(s, price) if price else "", obfuscate(s, _short_title(r.get("title") or "", 30))
+
+
+# ---------------- 组装、发送 ----------------
+
 def _is_url(v):
     return bool(re.match(r"^https?://\S+$", v))
 
 
-def render_slot(s, slot, body, entries):
+def render_slot(s, slot, body, entries, picks=()):
     """组装消息 → (纯文字, Markdown)。标题、正文、入口名字按 obfuscate 替换，链接和口令原样。"""
     title = obfuscate(s, slot.title or slot.name)
     text, md = [f"【{title}】"], [f"# {md_escape(title)}"]
@@ -123,19 +209,29 @@ def render_slot(s, slot, body, entries):
         head = obfuscate(s, f"{name} {desc}".strip())
         text += ["", head, value]
         md += ["", f"**{md_escape(head)}**", md_link(value) if _is_url(value) else md_escape(value)]
+    if picks:
+        head = obfuscate(s, "🔥 顺便看看这些好价")
+        text += ["", "━━━━━━━━━━", head]
+        md += ["", "***", f"**{md_escape(head)}**"]
+        for r, value in picks:
+            price, name = _pick_line(s, r)
+            text += ["", f"{price} {name}".strip(), value]
+            md += ["", (f"**{md_escape(price)}** " if price else "") + md_escape(name),
+                   md_link(value) if _is_url(value) else md_escape(value)]
     return "\n".join(text), "\n".join(md)
 
 
 async def build_slot(svc, s, slot, rotate_index=None):
-    """返回 (纯文字, Markdown, 条目数)。rotate_index 为 None 时用当前轮到的版本。"""
+    """返回 (纯文字, Markdown, 领券入口数, 选品)。rotate_index 为 None 时用当前轮到的版本。"""
     texts = [t for t in slot.texts if t.strip()]
     if rotate_index is None:
         rotate_index, _ = svc.store.kv_get(f"schedule:rot:{slot.name}", 0)
     body = texts[rotate_index % len(texts)] if texts else ""
     body = await convert_text(svc, s, body, f"定时推送「{slot.name}」") if body else ""
     entries = await slot_entries(svc, s, slot)
-    text, md = render_slot(s, slot, body, entries)
-    return text, md, len(entries)
+    picks = await slot_picks(svc, s, slot)
+    text, md = render_slot(s, slot, body, entries, picks)
+    return text, md, len(entries), picks
 
 
 async def send_slot(svc, s, slot, rotate=True):
@@ -144,17 +240,19 @@ async def send_slot(svc, s, slot, rotate=True):
     if not gid:
         log(f"定时推送「{slot.name}」：还没设发线报的群，先不发")
         return False
-    text, md, n = await build_slot(svc, s, slot)
-    if not n and not any(t.strip() for t in slot.texts):
-        log(f"定时推送「{slot.name}」：没有可发的领券入口和正文，跳过")
+    text, md, n, picks = await build_slot(svc, s, slot)
+    if not n and not picks and not any(t.strip() for t in slot.texts):
+        log(f"定时推送「{slot.name}」：没有可发的领券入口、正文和选品，跳过")
         return True
     status, resp = await svc.qq.send_markdown(gid, md)
     if status not in (200, 201):
         log(f"定时推送「{slot.name}」Markdown 发送失败 HTTP {status} {str(resp)[:160]}，改发纯文字")
         status, resp = await svc.qq.send_text(gid, text)
     ok = status in (200, 201)
-    log(f"定时推送「{slot.name}」（{n} 个入口）发到群 {gid[:10]}… 结果: HTTP {status} {str(resp)[:160]}"
+    log(f"定时推送「{slot.name}」（{n} 个入口，{len(picks)} 条选品）发到群 {gid[:10]}… 结果: HTTP {status} {str(resp)[:160]}"
         + ("" if ok else explain(resp)))
+    if ok and picks:
+        mark_picked(svc, picks)
     if ok and rotate:
         idx, _ = svc.store.kv_get(f"schedule:rot:{slot.name}", 0)
         svc.store.kv_set(f"schedule:rot:{slot.name}", int(idx) + 1)

@@ -16,7 +16,7 @@ import shutil
 import threading
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from .log import log
 from .paths import CONFIG_PATH
@@ -497,6 +497,18 @@ class PushSlot(_Model):
     title: str = ""                                    # 第一行，加粗放大
     texts: list[str] = Field(default_factory=list)     # 正文的几个版本，轮换着发；留空只发标题和领券入口
     links: list[PushLink] = Field(default_factory=list)
+    # 时段选品：末尾附上最近 pick_hours 小时里标题命中这些场景词组的线报（按价格从低到高，最多 pick_max 条）
+    scenes: list[str] = Field(default_factory=list)
+    pick_hours: int = Field(6, ge=1, le=48)
+    pick_max: int = Field(10, ge=1, le=20)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _default_scenes(cls, data):
+        # 升级前存下的默认时段还没有 scenes：按名字补上默认的场景
+        if isinstance(data, dict) and "scenes" not in data and data.get("name") in DEFAULT_SLOT_SCENES:
+            data = {**data, "scenes": list(DEFAULT_SLOT_SCENES[data["name"]])}
+        return data
 
     @field_validator("time")
     @classmethod
@@ -527,6 +539,8 @@ def _el(act, name, lt="tb_word"):
 
 
 _TAXI = {"kind": "manual", "name": "🚗 滴滴打车券", "url": ""}
+DEFAULT_SLOT_SCENES = {"早餐和打车": ["早餐咖啡", "出行"], "午餐外卖": ["外卖快餐"],
+                       "晚餐和下班打车": ["外卖快餐", "出行"], "夜宵": ["晚间囤货"]}
 DEFAULT_PUSH_SLOTS = [
     {"name": "早餐和打车", "time": "07:30", "title": "☀️ 早上好，出门先领券",
      "texts": ["早餐咖啡别原价，先领红包再下单", "上班路上点份早餐，领完券再付款更划算"],
@@ -542,12 +556,29 @@ DEFAULT_PUSH_SLOTS = [
      "texts": ["饿了就点，闪购红包先领", "夜宵、零食、日用品，闪购半小时送到"],
      "links": [_ml(273, "⚡ 美团闪购红包"), _el(12698, "🛍️ 闪购品牌日"), _el(10144, "🛵 淘宝闪购 天天领红包")]},
 ]
+for _x in DEFAULT_PUSH_SLOTS:
+    _x["scenes"] = list(DEFAULT_SLOT_SCENES[_x["name"]])
+
+
+DEFAULT_SCENES = {
+    "早餐咖啡": ["咖啡", "瑞幸", "库迪", "星巴克", "Manner", "幸运咖", "早餐", "麦当劳", "肯德基", "KFC", "汉堡",
+             "三明治", "帕尼尼", "豆浆", "包子", "饭团"],
+    "出行": ["滴滴", "打车", "花小猪", "高德打车", "曹操出行", "T3出行", "单车", "骑行卡", "地铁", "公交"],
+    "外卖快餐": ["外卖", "美团", "饿了么", "闪购", "京东外卖", "麦当劳", "肯德基", "KFC", "汉堡王", "德克士",
+             "塔斯汀", "必胜客", "华莱士", "达美乐", "米饭", "盖饭", "套餐"],
+    "下午茶": ["奶茶", "茶饮", "喜茶", "蜜雪冰城", "霸王茶姬", "古茗", "茶百道", "奈雪", "沪上阿姨", "咖啡", "瑞幸",
+            "库迪", "蛋糕", "甜品", "冰淇淋"],
+    "晚间囤货": ["纸巾", "抽纸", "卷纸", "湿巾", "洗衣液", "洗衣凝珠", "牙膏", "洗发水", "沐浴露", "垃圾袋",
+             "大米", "食用油", "挂面", "方便面", "牛奶", "鸡蛋", "日用"],
+}
 
 
 class ScheduleConfig(_Model):
     """定时推送：按时段往发线报的群发固定的领券入口（早餐、外卖、打车……）。汇总模式下照发，不进汇总。"""
     enabled: bool = False
     slots: list[PushSlot] = Field(default_factory=lambda: [PushSlot(**x) for x in DEFAULT_PUSH_SLOTS])
+    # 场景词组：时段选品按标题里有没有这些词挑线报，在管理台可以改、可以加
+    scenes: dict[str, list[str]] = Field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_SCENES.items()})
     refresh_at: str = "04:00"                     # 每天几点重新生成美团 / 饿了么链接
     late_minutes: int = Field(30, ge=1, le=240)   # 程序重启错过了时刻，晚多久以内还补发
 

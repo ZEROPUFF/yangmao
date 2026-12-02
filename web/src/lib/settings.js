@@ -50,6 +50,8 @@ export function toUI(s) {
   u._affText = (s.filter.aff.text_patterns || []).join('\n')
   u._urgentCats = joinList(s.send.digest.urgent_categories)
   u._urgentKw = joinList(s.send.digest.urgent_keywords)
+  u._scenes = Object.entries(s.schedule.scenes || {}).map(([name, words]) => ({ _id: uid(), name, kw: joinList(words) }))
+  delete u.schedule.scenes
   return u
 }
 
@@ -81,6 +83,7 @@ export function fromUI(u) {
   s.filter.aff.text_patterns = lines(u._affText)
   s.send.digest.urgent_categories = splitList(u._urgentCats)
   s.send.digest.urgent_keywords = splitList(u._urgentKw)
+  s.schedule.scenes = Object.fromEntries(u._scenes.filter(x => x.name.trim()).map(x => [x.name.trim(), splitList(x.kw)]))
   return s
 }
 

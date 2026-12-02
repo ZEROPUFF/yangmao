@@ -1,6 +1,7 @@
 <!-- 定时推送：按时段往发线报的群发固定的领券入口（早餐、外卖、打车……） -->
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { splitList, uid } from '@/lib/settings.js'
 import { Delete, Plus, Refresh } from '@element-plus/icons-vue'
 import Card from '@/components/Card.vue'
 import Num from '@/components/Num.vue'
@@ -23,7 +24,7 @@ const LINK_TYPES = {
 const setDays = (slot, d) => { slot.days = d }
 
 function addSlot() {
-  sch().slots.push({ enabled: true, name: '新时段 ' + (sch().slots.length + 1), time: '08:00', days: [1, 2, 3, 4, 5, 6, 7], title: '', texts: [''], links: [] })
+  sch().slots.push({ enabled: true, name: '新时段 ' + (sch().slots.length + 1), time: '08:00', days: [1, 2, 3, 4, 5, 6, 7], title: '', texts: [''], links: [], scenes: [], pick_hours: 6, pick_max: 10 })
 }
 async function removeSlot(i) {
   if (!(await ask({ title: '删除时段', message: '删除「' + sch().slots[i].name + '」？保存后生效。', okText: '删除', danger: true }))) return
@@ -31,7 +32,7 @@ async function removeSlot(i) {
 }
 async function resetSlots() {
   if (!(await ask({ title: '恢复默认时段', message: '用默认的早餐、午饭、下班、夜宵四段替换现在的全部时段？保存后生效。', okText: '替换', danger: true }))) return
-  sch().slots = clone(defaults.push_slots).map(x => ({ enabled: true, days: [1, 2, 3, 4, 5, 6, 7], ...x, links: x.links.map(l => ({ enabled: true, act_id: '', link_type: '1', url: '', ...l })) }))
+  sch().slots = clone(defaults.push_slots).map(x => ({ enabled: true, days: [1, 2, 3, 4, 5, 6, 7], scenes: [], pick_hours: 6, pick_max: 10, ...x, links: x.links.map(l => ({ enabled: true, act_id: '', link_type: '1', url: '', ...l })) }))
 }
 function addLink(slot) {
   slot.links.push({ enabled: true, kind: 'meituan', name: '', act_id: '', link_type: '1', url: '' })
@@ -46,18 +47,29 @@ async function loadState() {
   const { data, status } = await api('GET', '/api/schedule/state')
   if (status === 200) state.value = data
 }
+// 场景词组：页面上还没保存的也一起交给预览 / 立即发
+const scenesBody = () => Object.fromEntries(ui.value._scenes.filter(x => x.name.trim()).map(x => [x.name.trim(), splitList(x.kw)]))
+const sceneNames = computed(() => ui.value._scenes.map(x => x.name.trim()).filter(Boolean))
+function addScene() { ui.value._scenes.push({ _id: uid(), name: '新场景', kw: '' }) }
+async function removeScene(i) {
+  const name = ui.value._scenes[i].name
+  if (!(await ask({ title: '删除场景', message: '删除「' + name + '」？用到它的时段会不再附这类线报。', okText: '删除', danger: true }))) return
+  ui.value._scenes.splice(i, 1)
+  sch().slots.forEach(x => { x.scenes = x.scenes.filter(n => n !== name) })
+}
+
 const preview = ref({ open: false, title: '', text: '', loading: false })
 async function doPreview(slot) {
   preview.value = { open: true, title: slot.name, text: '', loading: true }
-  const { data } = await api('POST', '/api/schedule/preview', { slot: clone(slot) })
+  const { data } = await api('POST', '/api/schedule/preview', { slot: clone(slot), scenes: scenesBody() })
   preview.value.loading = false
-  preview.value.text = data.ok ? data.text : (data.error || '预览失败')
+  preview.value.text = data.ok ? data.text + (slot.scenes.length && !data.picks ? '\n\n（最近 ' + slot.pick_hours + ' 小时没有命中场景的线报，所以没附选品）' : '') : (data.error || '预览失败')
 }
 const sending = ref('')
 async function sendNow(slot) {
   if (!(await ask({ title: '立即发一次', message: '把「' + slot.name + '」现在就发到发线报的群？（用页面上现在的内容，不用先保存）', okText: '发' }))) return
   sending.value = slot.name
-  const { data } = await api('POST', '/api/schedule/send-now', { slot: clone(slot) })
+  const { data } = await api('POST', '/api/schedule/send-now', { slot: clone(slot), scenes: scenesBody() })
   sending.value = ''
   toast(data.ok ? '已发出' : '没发出去：' + (data.error || ''))
 }
@@ -156,6 +168,21 @@ watch(() => props.active, v => { if (v) loadState() }, { immediate: true })
             <el-button :icon="Delete" text @click="slot.links.splice(j, 1)" />
           </div>
           <div class="hint" v-if="!slot.links.length">还没有领券入口</div>
+
+          <div class="picks">
+            <div class="lbl-row" style="margin-bottom:6px"><b style="font-size:13px">时段选品（末尾附上最近的相关线报，直接给链接）</b></div>
+            <div class="row" style="flex-wrap:wrap;align-items:center">
+              <el-select v-model="slot.scenes" multiple placeholder="不附线报" style="min-width:260px;flex:1">
+                <el-option v-for="n in sceneNames" :key="n" :value="n" :label="n" />
+              </el-select>
+              <span class="hint" style="margin:0">最近</span>
+              <Num v-model="slot.pick_hours" :min="1" :max="48" width="80px" />
+              <span class="hint" style="margin:0">小时，最多</span>
+              <Num v-model="slot.pick_max" :min="1" :max="20" width="80px" />
+              <span class="hint" style="margin:0">条</span>
+            </div>
+            <div class="hint">标题里有场景词的线报（发出去的、进了汇总的都算），按价格从低到高；20 小时内选过的不再选；没命中就不附</div>
+          </div>
         </div>
       </Card>
 
@@ -163,6 +190,15 @@ watch(() => props.active, v => { if (v) loadState() }, { immediate: true })
         <el-button :icon="Plus" @click="addSlot">加一个时段</el-button>
         <el-button text @click="resetSlots">恢复默认四段</el-button>
       </div>
+
+      <Card title="场景词组" sub="时段选品按这些词挑线报（只看标题，不分大小写）" style="margin-top:12px">
+        <template #actions><el-button size="small" :icon="Plus" @click="addScene">加一个场景</el-button></template>
+        <div class="scene" v-for="(sc, i) in ui._scenes" :key="sc._id">
+          <el-input v-model="sc.name" style="width:120px" />
+          <el-input v-model="sc.kw" type="textarea" :rows="2" placeholder="关键词，用逗号分隔" />
+          <el-button :icon="Delete" text @click="removeScene(i)" />
+        </div>
+      </Card>
 
       <Card title="常用活动 ID" style="margin-top:12px">
         <div class="hint" style="margin:0">
@@ -187,5 +223,7 @@ watch(() => props.active, v => { if (v) loadState() }, { immediate: true })
 .ver-n { flex: 0 0 auto; width: 20px; text-align: center; color: var(--muted); font-size: 12px; padding-top: 6px }
 .link { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line) }
 .link.off > :not(:first-child) { opacity: .45 }
+.picks { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line) }
+.scene { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line) }
 .d-pre { white-space: pre-wrap; word-break: break-all; background: var(--el-fill-color-light); padding: 8px 10px; border-radius: 6px; font-size: 12px; margin: 0; max-height: 420px; overflow: auto }
 </style>
