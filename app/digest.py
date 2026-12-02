@@ -112,8 +112,13 @@ def compose_digest(s, rows, start, end):
 
 
 async def send_digest(svc, rows, start, end):
-    """发一条汇总，成功返回 True。Markdown 失败自动改发纯文字。"""
+    """发一条汇总，成功返回 True。Markdown 失败自动改发纯文字。微信版在后台另外出一份（带链接）。"""
     s = svc.config.get()
+    if s.wechat.enabled and s.wechat.digest:
+        from .schedule import wechat_digest   # schedule 引用了本模块，放这里避免循环导入
+        task = asyncio.create_task(wechat_digest(svc, s, list(rows), start, end))
+        _bg.add(task)
+        task.add_done_callback(_bg.discard)
     gid = s.qq.group_openid
     if not gid:
         log("汇总：还没捕获发线报的群，先不发")
@@ -181,6 +186,7 @@ class DigestSender:
 # ---------------- @机器人 取链接 ----------------
 
 _locks = {}
+_bg = set()   # 后台任务（微信版汇总）的引用，防止被垃圾回收
 
 
 def parse_code(content):

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
-import { AlarmClock, ChatDotRound, Coin, Connection, Cpu, DataAnalysis, Document, Expand, Filter, Fold, Odometer, Operation, Picture } from '@element-plus/icons-vue'
+import { AlarmClock, ChatDotRound, ChatLineSquare, Coin, Connection, Cpu, DataAnalysis, Document, Expand, Filter, Fold, Odometer, Operation, Picture } from '@element-plus/icons-vue'
 import { ago } from './lib/format.js'
 import { errorText } from './lib/settings.js'
 import { dirty, loadSettings, loadStatus, resetUI, ruleIndex, save, saveErrors, saving, st, ui, warnings } from './store.js'
@@ -16,6 +16,7 @@ import Shots from './pages/Shots.vue'
 import Stats from './pages/Stats.vue'
 import Groups from './pages/Groups.vue'
 import Schedule from './pages/Schedule.vue'
+import Wechat from './pages/Wechat.vue'
 
 // 菜单分三组：看运行情况的、改设置的、额外工具
 const sections = [
@@ -30,6 +31,7 @@ const sections = [
     { id: 'process', name: '消息处理', comp: Process, icon: Operation },
     { id: 'groups', name: '群和汇总', comp: Groups, icon: ChatDotRound },
     { id: 'schedule', name: '定时推送', comp: Schedule, icon: AlarmClock },
+    { id: 'wechat', name: '微信', comp: Wechat, icon: ChatLineSquare },
     { id: 'ai', name: 'AI', comp: Ai, icon: Cpu },
     { id: 'connect', name: '连接与账号', comp: Connect, icon: Connection },
   ] },
@@ -100,6 +102,7 @@ onBeforeUnmount(() => {
                 <span class="badge" v-if="t.id === 'home' && warnings.length">{{ warnings.length }}</span>
                 <span class="tag" v-if="t.id === 'groups' && ui && ui.send.mode === 'digest'">汇总</span>
                 <span class="tag" v-if="t.id === 'schedule' && ui && ui.schedule.enabled">开</span>
+                <span class="tag" v-if="t.id === 'wechat' && ui && ui.wechat.enabled">开</span>
               </button>
             </el-tooltip>
           </template>

@@ -74,6 +74,11 @@ class Store:
             " at REAL NOT NULL, PRIMARY KEY (target, source, source_id))"
         )
         self._db.execute("CREATE INDEX IF NOT EXISTS deliveries_at_idx ON deliveries (target, at)")
+        # 微信版文案：管理台「微信」页复制用；push 记推到企业微信群机器人的结果。只保留 7 天
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS wechat_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL,"
+            " title TEXT NOT NULL, text TEXT NOT NULL, created_at REAL NOT NULL, push TEXT, pushed_at REAL)"
+        )
         # 杂项键值：定时推送的领券链接缓存、每段上次发送的日期、轮换到第几个版本
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at REAL NOT NULL)"
@@ -200,6 +205,33 @@ class Store:
             d["links"] = json.loads(d["links"] or "[]")
             out.append(d)
         return out, total, codes
+
+    # ---- 微信版文案 ----
+
+    def add_wechat(self, kind, title, text):
+        now = time.time()
+        with self._lock:
+            cur = self._db.execute("INSERT INTO wechat_outbox (kind, title, text, created_at) VALUES (?, ?, ?, ?)",
+                                   (kind, title, text, now))
+            self._db.execute("DELETE FROM wechat_outbox WHERE created_at < ?", (now - 7 * 86400,))
+            self._db.commit()
+            return cur.lastrowid
+
+    def list_wechat(self, limit=100):
+        with self._lock:
+            cur = self._db.execute("SELECT id, kind, title, text, created_at, push, pushed_at FROM wechat_outbox"
+                                   " ORDER BY id DESC LIMIT ?", (limit,))
+            cols = [c[0] for c in cur.description]
+            return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    def get_wechat(self, item_id):
+        rows = [r for r in self.list_wechat(1000) if r["id"] == item_id]
+        return rows[0] if rows else None
+
+    def set_wechat_push(self, item_id, result):
+        with self._lock:
+            self._db.execute("UPDATE wechat_outbox SET push = ?, pushed_at = ? WHERE id = ?", (result, time.time(), item_id))
+            self._db.commit()
 
     # ---- 发到了哪些群 ----
 

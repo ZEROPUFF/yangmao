@@ -622,6 +622,21 @@ class ScheduleConfig(_Model):
         return _check_hhmm(v)
 
 
+class WechatConfig(_Model):
+    """微信渠道（默认关）：线报、汇总、定时推送各多渲染一份微信版文案（纯文字，淘宝发淘口令，链接直接写进去），
+    存进管理台「微信」页一键复制；填了企业微信群机器人 webhook 的话同时推过去，在手机上长按复制、转发到微信群。
+    微信版只做渲染，入库、转链、过滤和 QQ 共用；美团 / 饿了么链接按下面的类型另外生成、另外缓存。"""
+    enabled: bool = False
+    webhook: str = ""          # 企业微信群机器人地址 https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…（只填 key 也行）
+    posts: bool = True         # 每条马上发的线报（实时模式的、汇总模式下的急单）
+    digest: bool = True        # 汇总（汇总模式下 QQ 发汇总时，微信版直接带链接，只列 digest_max 条）
+    schedule: bool = True      # 定时推送
+    digest_max: int = Field(10, ge=1, le=30)
+    # 美团：1 / 2 = H5 短链，5 = 团口令，4 = 小程序路径；饿了么：ele_word = 闪购 App 口令，tb_word = 淘宝口令，h5 = 网页短链
+    meituan_link_type: str = "1"
+    eleme_link_type: str = "ele_word"
+
+
 class Settings(_Model):
     qq: QQConfig = Field(default_factory=QQConfig)
     server: ServerConfig = Field(default_factory=ServerConfig)
@@ -635,6 +650,7 @@ class Settings(_Model):
     storage: StorageConfig = Field(default_factory=StorageConfig)               # 处理记录保留多久
     classify: ClassifyConfig = Field(default_factory=ClassifyConfig)            # 商品分类
     schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)            # 定时推送
+    wechat: WechatConfig = Field(default_factory=WechatConfig)                  # 微信渠道（文案 + 企业微信推送）
 
 
 class ConfigError(Exception):

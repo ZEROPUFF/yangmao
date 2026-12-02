@@ -3,8 +3,19 @@ import asyncio
 from ...integrations.images import fit, image_size
 from ..compose import mark_inline_steps, render_ai_body, render_inline, rows_to_text, to_markdown
 from ..context import Step
+from ...integrations.convert import Conversion
+from ...wechat import tkl_line
+from ..context import LinkLine
 from ..replace import obfuscate
 from ..unitprice import with_unit_price
+
+
+def _wechat_conv(conv):
+    """微信版用的转链结果：淘宝（含落地页）只留淘口令一行，其他不变。"""
+    token = (conv.page or {}).get("token")
+    if token:
+        return Conversion(drop_link=True, extra=tkl_line(token), image=conv.image, is_item=conv.is_item)
+    return conv
 
 
 class Render(Step):
@@ -27,6 +38,14 @@ class Render(Step):
         else:
             rows = mark_inline_steps(render_inline(s, item.text, item.title, ctx.links))
         ctx.text = "\n".join([title_line, rows_to_text(rows)]).rstrip()
+        if s.wechat.enabled:
+            # 微信版：同样的正文，淘宝链接 / 落地页换成淘口令
+            wl = {u: LinkLine(ll.original, _wechat_conv(ll.conv)) for u, ll in ctx.links.items()}
+            if ctx.ai_body:
+                wrows = render_ai_body(s, ctx.ai_body, ctx.ai_tokens, wl)
+            else:
+                wrows = mark_inline_steps(render_inline(s, item.text, item.title, wl))
+            ctx.wechat_text = "\n".join([title_line, rows_to_text(wrows)]).rstrip()
 
         if item.images:
             images = list(dict.fromkeys(item.images))

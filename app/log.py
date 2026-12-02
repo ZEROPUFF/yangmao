@@ -28,7 +28,13 @@ def log(msg):
     if events is not None:
         events.append([round(now, 3), str(msg)])
     with _lock:
-        print(line, flush=True)
+        try:
+            print(line, flush=True)
+        except UnicodeEncodeError:   # 窗口编码是 GBK 时打印 emoji 会出错：换成问号打印，文件里照样是原文
+            enc = getattr(__import__("sys").stdout, "encoding", None) or "ascii"
+            print(line.encode(enc, "replace").decode(enc, "replace"), flush=True)
+        except Exception:  # noqa: BLE001  打印不出来不影响写文件
+            pass
         try:
             _rotate_if_big()
             with open(LOG_PATH, "a", encoding="utf-8") as f:

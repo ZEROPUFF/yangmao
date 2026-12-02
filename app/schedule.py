@@ -21,7 +21,8 @@ from .log import log
 from .pipeline.attribution import allowed_domain
 from .pipeline.compose import md_escape, md_link
 from .pipeline.replace import obfuscate
-from .pipeline.steps.attribution import own_tkl_entry
+from .pipeline.steps.attribution import own_tkl, own_tkl_entry
+from .wechat import publish, tkl_line, wechat_entry
 from .pipeline.text import TKL_TEXT_RE, URL_RE, extract_links
 from .pipeline.unitprice import price_with_unit
 from .qq.api import explain
@@ -76,12 +77,18 @@ async def refresh_all(svc, s):
     return ok, bad
 
 
-async def convert_text(svc, s, text, ref):
-    """把文字里的京东 / 淘宝 / 拼多多链接换成自己的推广链接（淘宝：落地页 > 口令 > 链接）。其他链接原样。"""
+async def convert_text(svc, s, text, ref, wechat=False):
+    """把文字里的京东 / 淘宝 / 拼多多链接换成自己的推广链接（淘宝：落地页 > 口令 > 链接；微信版淘宝只给口令）。
+    其他链接原样。"""
     out, last = [], 0
     for m in URL_RE.finditer(text or ""):
         url = m.group(0).rstrip(".,;:!?)")
         conv = await convert_one(svc.http, s, url, ref)
+        if wechat:
+            new = wechat_entry(conv) or url
+            out += [text[last:m.start()], new]
+            last = m.start() + len(url)
+            continue
         await apply_landing(svc.http, s, conv, ref)
         if conv.url and not conv.drop_link:
             new = conv.url
@@ -95,16 +102,21 @@ async def convert_text(svc, s, text, ref):
     return "".join(out)
 
 
-async def slot_entries(svc, s, slot):
-    """一个时段要发的领券入口：[(名字, 说明, 链接或口令)]。没生成出来、没填的跳过。"""
+async def slot_entries(svc, s, slot, wechat=False):
+    """一个时段要发的领券入口：[(名字, 说明, 链接或口令)]。没生成出来、没填的跳过。
+    微信版的美团 / 饿了么按 wechat.meituan_link_type / eleme_link_type 另外生成（缓存也分开）。"""
     entries = []
     for link in slot.links:
         if not link.enabled:
             continue
         if link.kind == "manual":
             if link.url.strip():
-                entries.append((link.name, "", await convert_text(svc, s, link.url.strip(), f"定时推送「{slot.name}」")))
+                entries.append((link.name, "", await convert_text(svc, s, link.url.strip(), f"定时推送「{slot.name}」",
+                                                                  wechat)))
             continue
+        if wechat:
+            lt = s.wechat.meituan_link_type if link.kind == "meituan" else s.wechat.eleme_link_type
+            link = link.model_copy(update={"link_type": lt or link.link_type})
         got = await life_link(svc, s, link)
         if got and got.get("value"):
             entries.append((link.name, got.get("desc") or "", got["value"]))
@@ -119,32 +131,40 @@ PICK_PARALLEL = 5            # 选品同时转几条
 PICK_TIMEOUT = 15            # 每条选品转链最多等几秒，超时就不选这条
 
 
-async def pick_link(svc, s, row):
-    """一条线报放进选品时用的链接：第一个链接转成自己的推广链接（淘宝：落地页 > 口令）；没链接用原帖口令。"""
-    key = f"pick:own:{row['id']}"   # 换了 key：升级前缓存的可能是原帖链接
+async def pick_link(svc, s, row, wechat=False):
+    """一条线报放进选品 / 微信版汇总时用的链接：第一个链接转成自己的推广链接（淘宝：落地页 > 口令；微信版只给口令）；
+    没链接用原帖口令换成的自己的口令。row 是 posts 或 digest 表的一行（正文在 raw 或 text）。"""
+    key = f"pick:{'wx' if wechat else 'own'}:{row.get('source')}:{row.get('source_id')}"
     cached, at = svc.store.kv_get(key)
     if cached and time.time() - at < PICK_LINK_CACHE:
         return cached
-    raw = row.get("raw") or ""
-    ref = f"时段选品「{(row.get('title') or '')[:20]}」"
+    raw = row.get("raw") or row.get("text") or ""
+    ref = f"{'微信版' if wechat else '时段选品'}「{(row.get('title') or '')[:20]}」"
     value = None
     # 只用换成了自己的链接 / 口令（filter.own 关了才用原链接）
     for url in [u for u, is_shop in extract_links(raw) if not is_shop][:3]:
         conv = await convert_one(svc.http, s, url, ref)
-        await apply_landing(svc.http, s, conv, ref)
-        if conv.url and not conv.drop_link:
-            value = conv.url
-        elif conv.extra:
-            value = conv.extra
-        elif allowed_domain(s, url) or not s.filter.own.enabled:
+        if wechat:
+            value = wechat_entry(conv)
+        else:
+            await apply_landing(svc.http, s, conv, ref)
+            if conv.url and not conv.drop_link:
+                value = conv.url
+            elif conv.extra:
+                value = conv.extra
+        if not value and (allowed_domain(s, url) or not s.filter.own.enabled):
             value = url
         if value:
             break
     if not value:
         m = TKL_TEXT_RE.search(raw)
         if m and s.filter.own.enabled:
-            new, url, _ = await own_tkl_entry(svc, s, m.group(0), ref)   # 开了落地页优先给落地页
-            value = url or (f"复制口令打开淘宝：{new}" if new else None)
+            if wechat:
+                mine, _ = await own_tkl(svc, s, m.group(0), ref)
+                value = tkl_line(mine) if mine else None
+            else:
+                new, url, _ = await own_tkl_entry(svc, s, m.group(0), ref)   # 开了落地页优先给落地页
+                value = url or (f"复制口令打开淘宝：{new}" if new else None)
         elif m:
             value = f"复制口令打开淘宝：{m.group(0)}"
     if value:
@@ -174,7 +194,24 @@ def match_picks(s, slot, rows, used):
     return out
 
 
-async def slot_picks(svc, s, slot):
+async def links_for(svc, s, rows, limit, wechat=False):
+    """一批线报并行取链接（每条限时），返回 [(行, 链接)]，按原顺序、最多 limit 条；取不到的跳过。"""
+    cands = rows[: limit * 2]   # 多拿一些候选（有的取不到链接）
+    sem = asyncio.Semaphore(PICK_PARALLEL)
+
+    async def one(r):
+        async with sem:
+            try:
+                return await asyncio.wait_for(pick_link(svc, s, r, wechat), PICK_TIMEOUT)
+            except Exception as e:  # noqa: BLE001
+                log(f"「{(r.get('title') or '')[:20]}」取链接{'超时' if isinstance(e, asyncio.TimeoutError) else '出错'}，跳过: {e}")
+                return None
+
+    links = await asyncio.gather(*(one(r) for r in cands))
+    return [(r, l) for r, l in zip(cands, links) if l][:limit]
+
+
+async def slot_picks(svc, s, slot, wechat=False):
     """这个时段要附上的线报：[(行, 链接)]，最多 slot.pick_max 条。没设场景或没命中返回 []。"""
     if not slot.scenes:
         return []
@@ -182,20 +219,7 @@ async def slot_picks(svc, s, slot):
     used, _ = svc.store.kv_get("schedule:picked", {})
     used = {k: v for k, v in (used or {}).items() if now - v < PICK_REUSE_HOURS * 3600}
     cands = match_picks(s, slot, svc.store.recent_good_posts(now - slot.pick_hours * 3600), used)
-    # 多拿一些候选（有的取不到链接），并行转链，每条限时，免得一条卡住拖慢整段
-    cands = cands[: slot.pick_max * 2]
-    sem = asyncio.Semaphore(PICK_PARALLEL)
-
-    async def one(r):
-        async with sem:
-            try:
-                return await asyncio.wait_for(pick_link(svc, s, r), PICK_TIMEOUT)
-            except Exception as e:  # noqa: BLE001
-                log(f"时段选品「{(r.get('title') or '')[:20]}」取链接{'超时' if isinstance(e, asyncio.TimeoutError) else '出错'}，跳过: {e}")
-                return None
-
-    links = await asyncio.gather(*(one(r) for r in cands))
-    return [(r, l) for r, l in zip(cands, links) if l][: slot.pick_max]
+    return await links_for(svc, s, cands, slot.pick_max, wechat)
 
 
 def mark_picked(svc, picks):
@@ -243,21 +267,69 @@ def render_slot(s, slot, body, entries, picks=()):
     return "\n".join(text), "\n".join(md)
 
 
-async def build_slot(svc, s, slot, rotate_index=None):
-    """返回 (纯文字, Markdown, 领券入口数, 选品)。rotate_index 为 None 时用当前轮到的版本。"""
+async def build_slot(svc, s, slot, rotate_index=None, wechat=False):
+    """返回 (纯文字, Markdown, 领券入口数, 选品)。rotate_index 为 None 时用当前轮到的版本。
+    wechat=True 出微信版：淘宝给口令，美团 / 饿了么按微信的链接类型（只用纯文字那份）。"""
     texts = [t for t in slot.texts if t.strip()]
     if rotate_index is None:
         rotate_index, _ = svc.store.kv_get(f"schedule:rot:{slot.name}", 0)
     body = texts[rotate_index % len(texts)] if texts else ""
-    body = await convert_text(svc, s, body, f"定时推送「{slot.name}」") if body else ""
-    entries = await slot_entries(svc, s, slot)
-    picks = await slot_picks(svc, s, slot)
+    body = await convert_text(svc, s, body, f"定时推送「{slot.name}」", wechat) if body else ""
+    entries = await slot_entries(svc, s, slot, wechat)
+    picks = await slot_picks(svc, s, slot, wechat)
     text, md = render_slot(s, slot, body, entries, picks)
     return text, md, len(entries), picks
 
 
+async def wechat_slot(svc, s, slot, once=True):
+    """定时推送的微信版：存进「微信」页（填了 webhook 就推过去）。once=True 时每段每天只出一次。"""
+    wx = s.wechat
+    if not (wx.enabled and wx.schedule):
+        return
+    key = f"wechat:slot:{slot.name}"
+    if once and svc.store.kv_get(key)[0] == _today():
+        return
+    try:
+        text, _, n, picks = await build_slot(svc, s, slot, wechat=True)
+        if n or picks or any(t.strip() for t in slot.texts):
+            await publish(svc, s, "schedule", slot.title or slot.name, text)
+        if once:
+            svc.store.kv_set(key, _today())
+    except Exception as e:  # noqa: BLE001
+        log(f"定时推送「{slot.name}」微信版出错: {type(e).__name__}: {e}")
+
+
+async def wechat_digest(svc, s, rows, start, end):
+    """汇总的微信版：微信里没有能 @ 的机器人取链接，每条直接带链接 / 口令，按大类分组，只列 digest_max 条。"""
+    wx = s.wechat
+    if not (wx.enabled and wx.digest) or not rows:
+        return
+    key = f"wechat:digest:{rows[0]['id']}-{rows[-1]['id']}"
+    if svc.store.kv_get(key)[0]:
+        return   # QQ 汇总发送失败重试时，微信版不重复出
+    svc.store.kv_set(key, 1)
+    try:
+        from .digest import CATEGORY_ICONS, UNKNOWN   # 放这里：digest 也会引用本模块
+        order = sorted(rows, key=lambda r: (r.get("price") is None, r.get("price") or 0))
+        picked = await links_for(svc, s, order, wx.digest_max, wechat=True)
+        if not picked:
+            log("汇总微信版：没有取到链接的线报，跳过")
+            return
+        span = f"{datetime.fromtimestamp(start):%H:%M}–{datetime.fromtimestamp(end):%H:%M}"
+        title = obfuscate(s, f"线报汇总 {span}")
+        text = [f"📢【{title}】精选 {len(picked)} 条", "━━━━━━━━━━"]
+        for r, value in picked:
+            icon = CATEGORY_ICONS.get(r.get("goods_main") or UNKNOWN, "📦")
+            price, name = _pick_line(s, {**r, "price_per_unit": r.get("price_per_unit", r.get("per_unit"))})
+            text += ["", f"{icon} {name} {price}".rstrip(), value]
+        await publish(svc, s, "digest", f"线报汇总 {span}", "\n".join(text))
+    except Exception as e:  # noqa: BLE001
+        log(f"汇总微信版出错: {type(e).__name__}: {e}")
+
+
 async def send_slot(svc, s, slot, rotate=True):
-    """发一次，成功返回 True。Markdown 失败改发纯文字。"""
+    """发一次，成功返回 True。Markdown 失败改发纯文字。微信版另外出一份，和 QQ 发没发成功无关。"""
+    await wechat_slot(svc, s, slot, once=rotate)
     gid = s.qq.group_openid
     if not gid:
         log(f"定时推送「{slot.name}」：还没设发线报的群，先不发")

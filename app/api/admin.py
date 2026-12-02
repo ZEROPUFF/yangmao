@@ -7,6 +7,7 @@
 import asyncio
 import json
 import os
+import re
 import time
 
 from fastapi import APIRouter, Request
@@ -16,6 +17,7 @@ from pydantic import ValidationError
 from .. import shots
 from ..digest import compose_digest
 from ..schedule import build_slot, refresh_all, send_slot
+from ..wechat import push_text
 from ..stats import build_stats
 from ..integrations.ai import chat
 from ..integrations.convert import convert_one
@@ -38,7 +40,7 @@ router = APIRouter()
 
 # 不回显的密钥：(分组路径, 字段名)
 SECRETS = (("qq", "app_secret"), ("convert.zhetaoke", "appkey"), ("convert.pdd", "app_secret"),
-           ("convert.taobao.landing", "api_token"))
+           ("convert.taobao.landing", "api_token"), ("wechat", "webhook"))
 _background = set()  # 持有后台任务的引用，防止被垃圾回收
 
 
@@ -170,6 +172,9 @@ def config_warnings(s: Settings) -> list[str]:
         out.append("京东转链开着，但没填京东 unionId")
     if c.enabled and c.taobao.enabled and not (c.taobao.sid and c.taobao.pid):
         out.append("淘宝转链开着，但淘宝 SID 或 PID 没填")
+    wx = s.wechat
+    if wx.enabled and wx.webhook and "qyapi.weixin.qq.com" not in wx.webhook and not re.fullmatch(r"[\w-]{20,}", wx.webhook):
+        out.append("微信 webhook 看着不对：要填企业微信群机器人的地址（https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…）或其中的 key")
     if s.qq.full_groups and s.send.mode == "realtime":
         out.append("现在是实时模式：发报群和直发群都会收到每一条线报；想让发报群只收汇总，在「群和汇总」切到汇总模式")
     sch = s.schedule
@@ -332,6 +337,31 @@ async def digest_send_now(request: Request):
     if not n:
         return {"ok": False, "error": "没有攒着的线报"}
     return {"ok": ok, "count": n, "error": "" if ok else "发送失败，看日志"}
+
+
+# ---------------- 微信 ----------------
+
+@router.get("/api/wechat/outbox")
+async def wechat_outbox(request: Request, limit: int = 100):
+    return {"items": get_svc(request).store.list_wechat(max(10, min(limit, 300)))}
+
+
+@router.post("/api/wechat/push")
+async def wechat_push(request: Request):
+    """把一条微信版文案（重新）推到企业微信群机器人；没给 id 时推一条测试消息。"""
+    svc = get_svc(request)
+    s = svc.config.get()
+    body = await read_body(request)
+    item_id = body.get("id")
+    if item_id is None:
+        ok, why = await push_text(svc, s, "线报小助手：企业微信推送测试，收到就说明 webhook 填对了")
+        return {"ok": ok, "error": "" if ok else why}
+    item = svc.store.get_wechat(int(item_id))
+    if not item:
+        return JSONResponse({"ok": False, "error": "找不到这条"}, status_code=404)
+    ok, why = await push_text(svc, s, item["text"])
+    svc.store.set_wechat_push(item["id"], "ok" if ok else why)
+    return {"ok": ok, "error": "" if ok else why}
 
 
 # ---------------- 定时推送 ----------------

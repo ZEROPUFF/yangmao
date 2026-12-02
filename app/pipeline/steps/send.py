@@ -1,5 +1,6 @@
 from ...log import log
 from ...qq.api import explain
+from ...wechat import publish_later
 from ..context import Halt, Skip, Step
 from .dedupe import record_sent
 from .enqueue import add_to_digest
@@ -50,6 +51,12 @@ class SendToGroup(Step):
             if status in (200, 201):
                 svc.store.mark_delivered(gid, src, sid)
                 any_ok = True
+
+        # 微信版：马上发的线报存一份（进汇总的放进微信版汇总里）；和 QQ 发没发成功无关，只存一次
+        wx = s.wechat
+        if wx.enabled and wx.posts and not ctx.to_digest and ctx.wechat_text and not svc.store.delivered("wechat", src, sid):
+            svc.store.mark_delivered("wechat", src, sid)
+            publish_later(svc, s, "post", item.title, ctx.wechat_text)
 
         if ctx.to_digest:
             code = add_to_digest(svc, ctx)   # 里面会记去重

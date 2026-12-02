@@ -82,6 +82,7 @@ class PostContext:
     # Render
     text: str = ""          # 纯文字版本（经典发送、处理记录用）
     markdown: str = ""      # Markdown 版本（文字 + 可点链接 + 所有图片在一条消息里）
+    wechat_text: str = ""   # 微信版（开了 wechat 才有）：纯文字，淘宝发淘口令
     images: list[str] = field(default_factory=list)
 
 
