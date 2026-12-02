@@ -34,6 +34,32 @@ const tab = ref('filter')
           </Opt>
         </el-tab-pane>
 
+        <el-tab-pane name="own">
+          <template #label>只发自己的推广<span class="dot" :class="{ ok: ui.filter.own.enabled }" style="margin:0 0 0 6px"></span></template>
+          <div class="pane-h">
+            <span class="hint" style="margin:0">发出去的链接、口令都得是自己转的。去掉之后一个能用的入口都不剩的线报不发，处理记录里是「别人的推广」</span>
+            <Switch v-model="ui.filter.own.enabled" />
+          </div>
+          <div :class="{ dim: !ui.filter.own.enabled }">
+            <div class="hint" style="margin:0 0 10px">
+              京东、淘宝、拼多多链接转成自己的；转链失败、平台关了或账号没填全的，去掉这个链接。<br>
+              原帖里的淘口令解析成商品再换成自己的口令，换不了就去掉。<br>
+              其他网站的链接（美团、饿了么、抖音、微博、各种中转短链……）都去掉，下面放行名单里的除外。
+            </div>
+            <Opt title="别人的搜索码整条不发" desc="「美团app搜 222550」「搜【红包88】」「吱口令」这类">
+              <Switch v-model="ui.filter.own.search_codes" />
+            </Opt>
+            <Opt title="提到扫码的不用原帖图片" desc="正文里有「扫码」「二维码」「长按识别」时，图里多半是别人的码，改用转链拿到的商品图">
+              <Switch v-model="ui.filter.own.scan_no_images" />
+            </Opt>
+            <el-form label-position="top" style="margin-top:8px">
+              <el-form-item label="放行的网站（不带推广归属的官方网站，链接照常发；一行一个域名，子域名也算）">
+                <el-input type="textarea" class="mono" v-model="ui._allowDomains" :rows="6" spellcheck="false" />
+              </el-form-item>
+            </el-form>
+          </div>
+        </el-tab-pane>
+
         <el-tab-pane name="aff">
           <template #label>别人的邀请链接<span class="dot" :class="{ ok: ui.filter.aff.enabled }" style="margin:0 0 0 6px"></span></template>
           <div class="pane-h">

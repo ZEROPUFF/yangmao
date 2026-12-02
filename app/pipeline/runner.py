@@ -6,8 +6,8 @@ from ..integrations.convert import platform_of
 from ..log import log, trace
 from .context import Halt, PostContext, Skip
 from .steps import (
-    AffFilter, AIReview, Classify, ConvertLinks, Dedupe, Enqueue, Layout, MatchRules, Normalize, PostImages, QualityGate, Render, RequireTarget,
-    Roundup, SendToGroup,
+    AffFilter, AIReview, Attribution, Classify, ConvertLinks, Dedupe, Enqueue, Layout, MatchRules, Normalize, OwnLinksOnly,
+    PostImages, QualityGate, Render, RequireTarget, Roundup, SendToGroup,
 )
 
 DEFAULT_STEPS = [
@@ -20,8 +20,10 @@ DEFAULT_STEPS = [
     AIReview(),       # AI 审核（按规则开关；放在转链前，被拒的不浪费转链调用）
     Classify(),       # 商品分类和价格（统计面板用；关键词认不出才问 AI）
     PostImages(),     # 取原帖正文和图片（只对要发的线报请求原帖页面；列表里的正文没换行，链接会粘字）
+    Attribution(),    # 去掉别人的推广：转不了的网站链接、别人的搜索码；提到扫码的不用原帖图
     Enqueue(),        # 汇总模式：不急的先攒着，后面的等群友来要时再做
     ConvertLinks(),   # 转链 + 商品图
+    OwnLinksOnly(),   # 转链失败的链接去掉，原帖淘口令换成自己的
     Roundup(),        # 合集判定
     Layout(),         # 正文排版（AI 或规则清洗）
     Render(),         # 组装消息

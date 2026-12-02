@@ -30,6 +30,8 @@ OUTCOME_LABELS = {
     "no_rule": "未命中规则",
     "text_only": "纯文字跳过",
     "wechat_only": "只有微信小程序",
+    "not_ours": "别人的推广",
+    "search_code": "别人的搜索码",
     "thin": "内容太单薄",
     "aff": "别人的邀请链接",
     "duplicate": "重复跳过",
@@ -55,6 +57,8 @@ class PostContext:
     settings: Settings
     # Normalize：从正文里删掉的微信小程序链接（mp://、#小程序://）个数，QQ 里点不开
     wechat_removed: int = 0
+    # Attribution / OwnLinksOnly：去掉的别人的链接、口令个数（去掉之后没入口了就不发）
+    others_removed: int = 0
     # MatchRules
     rule: Rule | None = None
     keyword: str | None = None

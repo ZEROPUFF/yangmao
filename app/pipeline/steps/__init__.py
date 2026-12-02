@@ -2,6 +2,7 @@
 
 from .aff_filter import AffFilter
 from .ai_review import AIReview
+from .attribution import Attribution, OwnLinksOnly
 from .convert_links import ConvertLinks
 from .dedupe import Dedupe
 from .enqueue import Enqueue
@@ -17,6 +18,6 @@ from .roundup import Roundup
 from .send import SendToGroup
 
 __all__ = [
-    "AffFilter", "AIReview", "Classify", "ConvertLinks", "Dedupe", "Enqueue", "Layout", "MatchRules", "Normalize", "PostImages", "QualityGate",
+    "AffFilter", "AIReview", "Attribution", "OwnLinksOnly", "Classify", "ConvertLinks", "Dedupe", "Enqueue", "Layout", "MatchRules", "Normalize", "PostImages", "QualityGate",
     "Render", "RequireTarget", "Roundup", "SendToGroup",
 ]

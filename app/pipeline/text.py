@@ -28,20 +28,48 @@ def add_scheme(raw):
 
 # 微信小程序链接：mp://xxxx、#小程序://美团外卖/xxxx。QQ 里点不开，发到 QQ 前删掉
 WECHAT_LINK_RE = re.compile(r"(?:#小程序://[^\s]+|mp://[A-Za-z0-9_\-./?=&%]+)")
-# 删掉链接后一行只剩这些（序号、箭头、标点、空白）就整行去掉
-_LEFTOVER_RE = re.compile(r"^[\s❶-❿①-⑳➀-➉⓵-⓾\d.、:：,，;；)）(（\-—~>»→👉🔗]*$")
+# 删掉链接后一行只剩这些（序号、箭头、标点、空白、「领券：」「下单：」这类空动作）就整行去掉
+_LEFTOVER_RE = re.compile(
+    r"^[\s❶-❿①-⑳➀-➉⓵-⓾\d.、:：,，;；)）(（\-—~>»→【】\[\]\u2190-\u21ff\u2600-\u27bf\ufe0f\u20e3\U0001F300-\U0001FAFF]*"
+    r"(?:(?:领券|领劵|领取|下单|下箪|链接|入口|购买|去购买|直达|传送门|地址)[\s:：]*)?$")
 
 
 def strip_wechat_links(raw):
-    """删掉正文里的微信小程序链接。返回 (新正文, 删掉了几个)。
-    链接单独一行（含「❶」这类序号）的整行去掉；和文字在同一行的只删链接本身。"""
+    """删掉正文里的微信小程序链接。返回 (新正文, 删掉了几个)。"""
     if not raw or ("mp://" not in raw and "小程序://" not in raw):
+        return raw or "", 0
+    return remove_entries(raw, WECHAT_LINK_RE, lambda m: True)
+
+
+# 省掉了 https:// 的任意网址（m.weibo.cn/123/abc、1.mlj94.com/xyz）：只用来找出别人的链接删掉，不会拿去转链
+BARE_ANY_RE = re.compile(
+    r"(?<![A-Za-z0-9/.@:\-])(?:[A-Za-z0-9\-]+\.)+(?:cn|com|net|cc|top|vip|xyz|me|io|co|club|shop|site|ink|link|fun)"
+    r"/[A-Za-z0-9/_\-.?=&%#~]+", re.I)
+# 正文里所有「入口」：链接、口令、省掉了 https:// 的网址
+ENTRY_RE = re.compile(f"(?P<url>{URL_RE.pattern})|(?P<tkl>{TKL_TEXT_RE.pattern})|(?P<bare>{BARE_ANY_RE.pattern})", re.I)
+
+
+def remove_entries(raw, pattern, should_remove):
+    """删掉 pattern 匹配到、且 should_remove(match) 为真的片段。返回 (新正文, 删掉了几个)。
+    - 删完一行只剩序号、箭头、标点（「❶」「🔗」）的，整行去掉；和文字在同一行的只删片段本身；
+    - 整行去掉的那几行上面紧挨着的说明行（「美团外卖🍱随机领28-13」），自己没有入口的，也一起去掉。"""
+    if not raw:
         return raw or "", 0
     removed, rows = 0, []   # rows: [行文字, 这一行是不是整行删掉的]
     for line in raw.split("\n"):
-        new, n = WECHAT_LINK_RE.subn("", line)
+        n = 0
+
+        def sub(m):
+            nonlocal n
+            if should_remove(m):
+                n += 1
+                return ""
+            return m.group(0)
+        new = pattern.sub(sub, line)
         removed += n
-        rows.append((line, True) if n and _LEFTOVER_RE.match(new) else (new.rstrip() if n else line, False))
+        # 删完只剩零碎（序号、标点、「领取」「B」这种几个字）的整行去掉
+        leftover = n and (_LEFTOVER_RE.match(new) or (not has_actionable(new) and meaningful_chars(new) <= 6))
+        rows.append((line, True) if leftover else (new.rstrip() if n else line, False))
     # 「美团外卖🍱随机领28-13」下面紧跟的全是删掉的小程序链接：这行说明也没用了，一起去掉
     lines = []
     for i, (line, dropped) in enumerate(rows):

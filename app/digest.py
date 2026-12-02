@@ -20,7 +20,7 @@ from .pipeline.classify import UNKNOWN
 from .pipeline.compose import md_escape
 from .pipeline.context import PostContext, Skip
 from .pipeline.replace import obfuscate
-from .pipeline.steps import ConvertLinks, Layout, Render, Roundup
+from .pipeline.steps import ConvertLinks, Layout, OwnLinksOnly, Render, Roundup
 from .sources.base import Item
 
 CODE_RE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z])\s*0*(\d{1,2})(?!\d)")
@@ -182,8 +182,12 @@ def parse_code(content):
     return f"{m.group(1).upper()}{int(m.group(2)):02d}"
 
 
+UNAVAILABLE = "这条现在取不到自己的链接（转链失败或已失效），先看看别的吧"
+
+
 async def build_reply(svc, row):
-    """这一条转链、排版，返回 (纯文字, Markdown)。转链失败的链接用原链接；超时就发原文。"""
+    """这一条转链、排版，返回 (纯文字, Markdown, 成没成)。
+    只发自己的推广：转链失败的链接去掉，全失败了、出错或超时就回复「取不到」，不发原文（原文里是别人的链接）。"""
     s = svc.config.get()
     item = Item(source=row["source"], source_id=row["source_id"], title=row["title"], text=row["text"] or "",
                 cursor="", url=row["url"], images=row["images"])
@@ -192,17 +196,19 @@ async def build_reply(svc, row):
     ctx = PostContext(item=item, settings=s, rule=rule, for_reply=True)
     try:
         async def run():
-            for step in (ConvertLinks(), Roundup(), Layout(), Render()):
+            for step in (ConvertLinks(), OwnLinksOnly(), Roundup(), Layout(), Render()):
                 result = await step.run(ctx, svc)
                 if isinstance(result, Skip) and not isinstance(step, Roundup):
-                    break   # 合集开关关了也照样回复（人家主动来要的）
-        await asyncio.wait_for(run(), REPLY_TIMEOUT)
+                    log(result.reason)
+                    return False   # 合集开关关了也照样回复（人家主动来要的）；没有自己的链接就不回原文
+            return True
+        ok = await asyncio.wait_for(run(), REPLY_TIMEOUT)
     except Exception as e:  # noqa: BLE001
-        log(f"{item.ref} 取链接时转链 / 排版出错，发原文: {type(e).__name__}: {e}")
-    if not ctx.text:
-        raw = obfuscate(s, f"【{rule.display_label}】{item.title}") + "\n" + (item.text or "")
-        return raw.strip(), ""
-    return ctx.text, ctx.markdown
+        log(f"{item.ref} 取链接时转链 / 排版出错: {type(e).__name__}: {e}")
+        ok = False
+    if not ok or not ctx.text:
+        return UNAVAILABLE, "", False
+    return ctx.text, ctx.markdown, True
 
 
 async def handle_at_message(svc, d):
@@ -254,8 +260,9 @@ async def handle_at_message(svc, d):
             done, _ = await asyncio.wait({task}, timeout=ACK_AFTER)
             if not done:
                 await reply(f"{code} 正在取链接，稍等几秒～")
-            text, md = await task
-            svc.store.save_digest_reply(row["id"], text, md)
+            text, md, ok = await task
+            if ok:   # 取不到的不缓存，下一个人来要时再试
+                svc.store.save_digest_reply(row["id"], text, md)
             cached = False
     status = await reply(f"{code}\n{text}", f"`{code}`\n{md}" if md else "")
     log(f"群里要 {code}「{row['title'][:24]}」，回复 HTTP {status}" + ("（用的缓存）" if cached else ""))

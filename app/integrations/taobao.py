@@ -33,6 +33,8 @@ async def convert_tb(http, s, link):
         link_candidates.append(m.group(1) + m.group(2)[:7])  # 正文数字常粘在短码尾巴上
     contents, notes = [], []
     for cand in link_candidates:
+        if not cand.startswith("http"):
+            continue   # 原帖淘口令：直接交给解析接口
         long_link, why = await tb_extract_long_link(http, cand)
         if long_link:
             contents.append(long_link)

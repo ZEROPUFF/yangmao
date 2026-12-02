@@ -18,8 +18,10 @@ from .integrations.convert import convert_one
 from .integrations.landing import apply_landing
 from .integrations.locallife import make_life_link
 from .log import log
+from .pipeline.attribution import allowed_domain
 from .pipeline.compose import md_escape, md_link
 from .pipeline.replace import obfuscate
+from .pipeline.steps.attribution import own_tkl
 from .pipeline.text import TKL_TEXT_RE, URL_RE, extract_links
 from .qq.api import explain
 
@@ -118,19 +120,30 @@ PICK_TIMEOUT = 15            # 每条选品转链最多等几秒，超时就不�
 
 async def pick_link(svc, s, row):
     """一条线报放进选品时用的链接：第一个链接转成自己的推广链接（淘宝：落地页 > 口令）；没链接用原帖口令。"""
-    key = f"pick:link:{row['id']}"
+    key = f"pick:own:{row['id']}"   # 换了 key：升级前缓存的可能是原帖链接
     cached, at = svc.store.kv_get(key)
     if cached and time.time() - at < PICK_LINK_CACHE:
         return cached
     raw = row.get("raw") or ""
-    links = [u for u, is_shop in extract_links(raw) if not is_shop]
+    ref = f"时段选品「{(row.get('title') or '')[:20]}」"
     value = None
-    if links:
-        value = (await convert_text(svc, s, links[0], f"时段选品「{(row.get('title') or '')[:20]}」")).strip()
-    else:
+    # 只用换成了自己的链接 / 口令（filter.own 关了才用原链接）
+    for url in [u for u, is_shop in extract_links(raw) if not is_shop][:3]:
+        conv = await convert_one(svc.http, s, url, ref)
+        await apply_landing(svc.http, s, conv, ref)
+        if conv.url and not conv.drop_link:
+            value = conv.url
+        elif conv.extra:
+            value = conv.extra
+        elif allowed_domain(s, url) or not s.filter.own.enabled:
+            value = url
+        if value:
+            break
+    if not value:
         m = TKL_TEXT_RE.search(raw)
         if m:
-            value = f"复制口令打开淘宝：{m.group(0)}"
+            mine = await own_tkl(svc, s, m.group(0), ref) if s.filter.own.enabled else m.group(0)
+            value = f"复制口令打开淘宝：{mine}" if mine else None
     if value:
         svc.store.kv_set(key, value)
     return value

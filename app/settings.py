@@ -310,6 +310,33 @@ class AffFilterConfig(_Model):
         return [str(x).strip() for x in v if str(x).strip()]
 
 
+# 不带推广归属的官方网站，链接照常发（银行、运营商、政务这类）；子域名也算
+DEFAULT_ALLOW_DOMAINS = [
+    "cmbchina.com", "ccb.com", "icbc.com.cn", "abchina.com", "boc.cn", "bankcomm.com", "psbc.com", "spdb.com.cn",
+    "cib.com.cn", "citicbank.com", "cebbank.com", "cmbc.com.cn", "pingan.com", "95516.com", "unionpay.com",
+    "10086.cn", "189.cn", "10010.com", "gov.cn", "12306.cn",
+]
+
+
+class OwnLinksConfig(_Model):
+    """只发自己的推广：发出去的链接、口令都得是自己转的，别人的归因一律去掉。
+    - 京东 / 淘宝 / 拼多多链接：转成自己的；转链失败、平台关了或账号没填全的，去掉这个链接；
+    - 原帖淘口令：解析成商品再换成自己的口令，换不了就去掉；
+    - 其他网站的链接（美团、饿了么、抖音、微博、各种中转短链……）：去掉，allow_domains 里的除外；
+    - 「美团 app 搜 222550」「吱口令」这类别人的搜索码：整条不发；
+    - 正文提到「扫码」「二维码」的，不用原帖图片（图里多半是别人的码），改用转链拿到的商品图。
+    去掉之后一个能用的入口都不剩的线报不发（处理结果「别人的推广」）。"""
+    enabled: bool = True
+    allow_domains: list[str] = Field(default_factory=lambda: list(DEFAULT_ALLOW_DOMAINS))
+    search_codes: bool = True     # 拦别人的搜索码
+    scan_no_images: bool = True   # 提到扫码的不用原帖图
+
+    @field_validator("allow_domains")
+    @classmethod
+    def _clean_domains(cls, v):
+        return [re.sub(r"^https?://", "", str(x).strip().lower()).strip("/") for x in v if str(x).strip()]
+
+
 class TextReplaceConfig(_Model):
     normalize: bool = True
     normalize_map: dict[str, str] = Field(default_factory=lambda: dict(DEFAULT_NORMALIZE_MAP))
@@ -374,6 +401,7 @@ class FilterConfig(_Model):
     aff: AffFilterConfig = Field(default_factory=AffFilterConfig)        # 别人的邀请链接
     noise: NoiseFilterConfig = Field(default_factory=NoiseFilterConfig)  # 正文清理（版规、自动提示）
     dedupe: DedupeConfig = Field(default_factory=DedupeConfig)           # 去重
+    own: OwnLinksConfig = Field(default_factory=OwnLinksConfig)           # 只发自己的推广
 
 
 class ZhetaokeConfig(_Model):
