@@ -1,10 +1,12 @@
+import re
 from dataclasses import replace
 
-from ...integrations.convert import platform_of
+from ...integrations.convert import Conversion, platform_of
+from ...integrations.landing import landing_ready, make_landing
 from ...integrations.taobao import convert_tb
 from ...log import log
 from ..attribution import SCAN_RE, find_search_code, has_entry, platform_ready, remove_values, strip_not_ours
-from ..context import Skip, Step
+from ..context import LinkLine, Skip, Step
 from ..text import TKL_TEXT_RE, strip_wechat_links
 
 
@@ -41,13 +43,37 @@ class Attribution(Step):
 
 
 async def own_tkl(svc, s, tkl, ref):
-    """原帖淘口令 → 自己的淘口令；换不了返回 None。"""
+    """原帖淘口令 → (自己的淘口令, 落地页数据)；换不了返回 (None, None)。"""
     try:
-        _, mine, _, _ = await convert_tb(svc.http, s, tkl)
-        return mine or None
+        _, mine, _, page = await convert_tb(svc.http, s, tkl)
+        return (mine or None), page
     except Exception as e:  # noqa: BLE001
         log(f"{ref} 原帖口令 {tkl} 换不成自己的，去掉: {e}")
-        return None
+        return None, None
+
+
+# 口令旁边的操作说明：换成落地页链接后用不上了
+_TKL_WORDS_RE = re.compile(r"(?:长按)?复制(?:这条|此条|整段|下方|本条)?(?:信息|消息|文字)?(?:淘)?(?:口令)?[,，:：]?|"
+                           r"(?:后)?打开(?:手机)?(?:淘宝|tb|TB|taobao)(?:app|APP|App)?(?:即可)?(?:领券|下单|购买)?")
+
+
+def use_landing(s, for_reply):
+    lp = s.convert.taobao.landing
+    return landing_ready(s) and (for_reply or lp.where == "all")
+
+
+async def own_tkl_entry(svc, s, tkl, ref, for_reply=False):
+    """原帖淘口令换成自己的：开了领券落地页优先给落地页链接，生成不了再给口令。
+    返回 (替换成的文字, 落地页链接或 None, Conversion 或 None)；换不了返回 (None, None, None)。"""
+    mine, page = await own_tkl(svc, s, tkl, ref)
+    if not mine:
+        return None, None, None
+    if use_landing(s, for_reply):
+        url = await make_landing(svc.http, s, page, ref)
+        if url:
+            extra = f"复制这条淘口令打开淘宝：{mine}" if s.convert.taobao.landing.keep_tpwd else None
+            return url, url, Conversion(url=url, extra=extra, page=page, is_item=True)
+    return mine, None, None
 
 
 class OwnLinksOnly(Step):
@@ -69,11 +95,16 @@ class OwnLinksOnly(Step):
         if tkls and platform_ready(s, "taobao"):
             bad = []
             for t in tkls:
-                mine = await own_tkl(svc, s, t, ref)
-                if mine:
-                    text = text.replace(t, mine)
-                else:
+                new, url, conv = await own_tkl_entry(svc, s, t, ref, ctx.for_reply)
+                if not new:
                     bad.append(t)
+                    continue
+                if url:   # 口令换成链接了，这一行里「复制…打开淘宝」这类说明也去掉
+                    text = "\n".join(_TKL_WORDS_RE.sub("", ln).strip() if t in ln else ln for ln in text.split("\n"))
+                text = text.replace(t, new)
+                if url:   # 换成了落地页链接：登记成要发的链接，排版时才会放进消息
+                    ctx.links[url] = LinkLine(url, conv)
+                    log(f"{ref} 原帖口令换成领券落地页: {url}")
             text, n2 = remove_values(text, bad)
             n += n2
         elif tkls:

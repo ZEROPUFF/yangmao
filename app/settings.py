@@ -422,8 +422,9 @@ class LandingConfig(_Model):
     enabled: bool = False
     base_url: str = ""        # Worker 的地址，例如 https://quan.example.com
     api_token: str = ""       # 和 Worker 里的 TOKEN 一样，用来生成短链接
-    where: Literal["reply", "all"] = "reply"   # reply = 只在 @机器人 取链接的回复里用；all = 实时发的线报也用
-    keep_tpwd: bool = True    # 落地页链接下面照样附一行淘口令（链接被 QQ 拦了也能用）
+    # 淘宝链接优先发落地页，生成不了再发淘口令。all = 所有消息都用；reply = 只在 @机器人 取链接的回复里用
+    where: Literal["reply", "all"] = "all"
+    keep_tpwd: bool = False   # 落地页链接下面再附一行淘口令（默认不附：有落地页就只发链接）
 
 
 class TaobaoConvertConfig(_Model):

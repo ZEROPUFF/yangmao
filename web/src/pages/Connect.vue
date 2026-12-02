@@ -179,10 +179,10 @@ const convText = computed(() => {
                   </el-form-item>
                 </div>
                 <div class="hint warn" v-if="lp.base_url && !lp.base_url.startsWith('https://')" style="margin:-10px 0 10px">地址要以 https:// 开头</div>
-                <Opt title="用在哪" desc="QQ 可能拦截没在开放平台配置过的域名，先只在 @机器人 的回复里试">
+                <Opt title="用在哪" desc="淘宝链接和原帖淘口令优先换成落地页，生成不了再发淘口令。「所有消息」包括线报、汇总取链接、定时推送和选品">
                   <Seg v-model="lp.where" :options="[['reply', '只在 @ 回复'], ['all', '所有消息']]" />
                 </Opt>
-                <Opt title="链接下面附淘口令" desc="落地页链接被 QQ 拦了，群友也能直接复制口令">
+                <Opt title="落地页下面再附淘口令" desc="默认不附：有落地页就只发链接；打开后链接下面多一行口令，链接被 QQ 拦了也能复制">
                   <Switch v-model="lp.keep_tpwd" />
                 </Opt>
               </template>

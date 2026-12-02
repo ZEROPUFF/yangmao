@@ -21,7 +21,7 @@ from .log import log
 from .pipeline.attribution import allowed_domain
 from .pipeline.compose import md_escape, md_link
 from .pipeline.replace import obfuscate
-from .pipeline.steps.attribution import own_tkl
+from .pipeline.steps.attribution import own_tkl_entry
 from .pipeline.text import TKL_TEXT_RE, URL_RE, extract_links
 from .pipeline.unitprice import price_with_unit
 from .qq.api import explain
@@ -142,9 +142,11 @@ async def pick_link(svc, s, row):
             break
     if not value:
         m = TKL_TEXT_RE.search(raw)
-        if m:
-            mine = await own_tkl(svc, s, m.group(0), ref) if s.filter.own.enabled else m.group(0)
-            value = f"复制口令打开淘宝：{mine}" if mine else None
+        if m and s.filter.own.enabled:
+            new, url, _ = await own_tkl_entry(svc, s, m.group(0), ref)   # 开了落地页优先给落地页
+            value = url or (f"复制口令打开淘宝：{new}" if new else None)
+        elif m:
+            value = f"复制口令打开淘宝：{m.group(0)}"
     if value:
         svc.store.kv_set(key, value)
     return value
