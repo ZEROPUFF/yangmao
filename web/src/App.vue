@@ -106,6 +106,7 @@ onBeforeUnmount(() => {
 
         <div class="savebar" v-if="ui && (dirty || saveErrors.length)">
           <div class="msg">
+            <span class="dot" :class="saveErrors.length ? 'bad' : 'warn'"></span>
             <template v-if="saveErrors.length">
               <b style="color:var(--bad)">保存失败：</b>
               <span v-for="e in saveErrors" :key="e.loc + e.msg">{{ errorText(e) }}；</span>

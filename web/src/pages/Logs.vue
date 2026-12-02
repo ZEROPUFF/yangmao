@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Delete, Refresh, Search } from '@element-plus/icons-vue'
+import { ArrowDown, Delete, Refresh, Search } from '@element-plus/icons-vue'
 import PageHead from '@/components/PageHead.vue'
 import Switch from '@/components/Switch.vue'
 import { api } from '@/lib/api.js'
@@ -13,6 +13,16 @@ const auto = ref(true)
 const filter = ref('')
 const errOnly = ref(false)
 const box = ref(null)
+// 往上翻了就显示「回到底部」；在底部时自动刷新继续跟着滚
+const notBottom = ref(false)
+function onScroll() {
+  const el = box.value
+  if (el) notBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight >= 40
+}
+function toBottom() {
+  const el = box.value
+  if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+}
 
 const ERR_RE = /失败|异常|出错|错误|Error|Traceback|HTTP [45]\d\d/
 const lines = computed(() => logs.value.split('\n').filter(l =>
@@ -26,6 +36,7 @@ async function load() {
   logs.value = data.logs || ''
   await nextTick()
   if (atBottom && box.value) box.value.scrollTop = box.value.scrollHeight
+  onScroll()
 }
 async function clear() {
   if (!(await ask({ title: '清空日志', message: '清空 forwarder.log 里的所有日志？清空后找不回来。', okText: '清空', danger: true }))) return
@@ -50,6 +61,9 @@ onBeforeUnmount(() => clearInterval(timer))
       <el-button :icon="Refresh" @click="load">刷新</el-button>
       <el-button type="danger" plain :icon="Delete" @click="clear">清空</el-button>
     </PageHead>
-    <pre class="logbox" ref="box"><span v-for="(l, i) in lines" :key="i" :class="cls(l)">{{ l + '\n' }}</span></pre>
+    <div class="logwrap">
+      <pre class="logbox" ref="box" @scroll.passive="onScroll"><span v-for="(l, i) in lines" :key="i" :class="cls(l)">{{ l + '\n' }}</span></pre>
+      <el-button v-if="notBottom" class="log-bottom" type="primary" size="small" :icon="ArrowDown" @click="toBottom">回到底部</el-button>
+    </div>
   </section>
 </template>

@@ -30,6 +30,12 @@ const pct = (n) => (s.value && s.value.total ? Math.round(n / s.value.total * 10
 const subs = computed(() => (s.value ? s.value.by_sub.filter(x => !mainSel.value || x.main === mainSel.value) : []))
 const hourMax = computed(() => (s.value ? Math.max(1, ...s.value.hourly) : 1))
 const dailyMax = computed(() => (s.value ? maxOf(s.value.daily) : 1))
+// 最忙的时段；一条都没发过时显示「—」（直接 Math.max 空数组会得到 -Infinity）
+const busiest = computed(() => {
+  if (!s.value || !s.value.hourly.length) return null
+  const max = Math.max(...s.value.hourly)
+  return max > 0 ? { h: s.value.hourly.indexOf(max), n: max } : null
+})
 
 watch(days, load)
 watch(() => props.active, v => { if (v) load() }, { immediate: true })
@@ -65,8 +71,8 @@ watch(() => props.active, v => { if (v) load() }, { immediate: true })
         </div>
         <div class="stat">
           <div class="k">最忙的时段</div>
-          <div class="v">{{ s.hourly.indexOf(Math.max(...s.hourly)) }} 点</div>
-          <div class="s">这一小时发了 {{ Math.max(...s.hourly) }} 条</div>
+          <div class="v">{{ busiest ? busiest.h + ' 点' : '—' }}</div>
+          <div class="s">{{ busiest ? '这一小时发了 ' + busiest.n + ' 条' : '这段时间没有发送' }}</div>
         </div>
       </div>
 

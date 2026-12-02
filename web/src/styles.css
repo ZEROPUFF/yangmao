@@ -32,6 +32,47 @@
   box-sizing: border-box
 }
 
+/* 细滚动条：管理台到处是内滚区域，原生滚动条在 Windows 上太粗 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(17, 24, 39, .18) transparent
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(17, 24, 39, .16);
+  border-radius: 4px
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(17, 24, 39, .3)
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent
+}
+
+/* 深色区域（侧栏、日志框）里的滚动条用浅色 */
+.side,
+.logbox {
+  scrollbar-color: rgba(255, 255, 255, .2) transparent
+}
+
+.side::-webkit-scrollbar-thumb,
+.logbox::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, .16)
+}
+
+.side::-webkit-scrollbar-thumb:hover,
+.logbox::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, .3)
+}
+
 html,
 body {
   margin: 0;
@@ -106,7 +147,9 @@ code {
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 2px
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto
 }
 
 .nav .nav-sec {
@@ -132,13 +175,15 @@ code {
 .nav button {
   all: unset;
   cursor: pointer;
+  position: relative;
   padding: 7px 12px;
   border-radius: 8px;
   color: #d1d5db;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 14px
+  font-size: 14px;
+  transition: background .15s ease, color .15s ease
 }
 
 .nav button:hover {
@@ -146,10 +191,27 @@ code {
   color: #fff
 }
 
+.nav button:focus-visible {
+  outline: 2px solid var(--el-color-primary-light-5);
+  outline-offset: -2px
+}
+
 .nav button.on {
   background: rgba(255, 255, 255, .1);
   color: #fff;
   font-weight: 600
+}
+
+/* 选中项左侧的指示条 */
+.nav button.on::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--el-color-primary-light-3)
 }
 
 .nav .badge {
@@ -188,6 +250,10 @@ code {
 
 .dot.bad {
   background: #f87171
+}
+
+.dot.warn {
+  background: #fbbf24
 }
 
 /* 主区域：页面填满可用高度，长内容在页面里面的区域滚；屏幕太矮时整页兜底可以滚 */
@@ -509,7 +575,8 @@ textarea.mono {
 .stat .v {
   font-size: 18px;
   font-weight: 600;
-  margin-top: 2px
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums
 }
 
 .stat .v.ok {
@@ -583,7 +650,8 @@ textarea.mono {
   padding: 6px;
   border-radius: 10px;
   cursor: pointer;
-  border: 1px solid transparent
+  border: 1px solid transparent;
+  transition: background .12s ease, border-color .12s ease
 }
 
 .flow .st:hover {
@@ -601,7 +669,8 @@ textarea.mono {
 
 .flow .st .n {
   font-size: 20px;
-  font-weight: 700
+  font-weight: 700;
+  font-variant-numeric: tabular-nums
 }
 
 .flow .st .l {
@@ -630,7 +699,8 @@ textarea.mono {
 .rec {
   border-bottom: 1px solid var(--line2);
   padding: 9px 18px;
-  cursor: pointer
+  cursor: pointer;
+  transition: background .12s ease
 }
 
 .rec:hover {
@@ -730,7 +800,8 @@ textarea.mono {
   padding: 9px 8px;
   border-radius: 9px;
   cursor: pointer;
-  border: 1px solid transparent
+  border: 1px solid transparent;
+  transition: background .12s ease, border-color .12s ease
 }
 
 .ritem:hover {
@@ -993,9 +1064,17 @@ textarea.mono {
 }
 
 /* ---------------- 日志 ---------------- */
-.logbox {
+.logwrap {
   flex: 1;
   min-height: 240px;
+  position: relative;
+  display: flex;
+  flex-direction: column
+}
+
+.logbox {
+  flex: 1;
+  min-height: 0;
   background: #0f172a;
   color: #cbd5e1;
   border-radius: 10px;
@@ -1017,6 +1096,15 @@ textarea.mono {
   color: #86efac
 }
 
+/* 往上翻日志时右下角浮一个「回到底部」 */
+.log-bottom {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  z-index: 5;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, .35)
+}
+
 /* ---------------- 保存条 ---------------- */
 .savebar {
   flex: none;
@@ -1032,7 +1120,10 @@ textarea.mono {
 
 .savebar .msg {
   flex: 1;
-  color: var(--ink2)
+  color: var(--ink2);
+  display: flex;
+  align-items: center;
+  gap: 8px
 }
 
 /* ---------------- 窄屏：回到普通的整页滚动 ---------------- */
