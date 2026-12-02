@@ -123,7 +123,7 @@ watch(() => props.active, v => { if (v) load() }, { immediate: true })
               </template>
             </el-table-column>
           </el-table>
-          <div class="hint" style="margin:6px 12px 10px">单价从标题里的规格算（按件、每斤、每 100ml），同一品类按出现最多的单位比；算不准的标题不计入</div>
+          <div class="hint" style="margin:6px 12px 10px">单价从标题里的规格算（按件、每 100ml；只有重量的不算），同一品类按出现最多的单位比；算不准的标题不计入</div>
         </Card>
 
         <Card title="价格分布" sub="商品的到手价（不含单价）" no-body>

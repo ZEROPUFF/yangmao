@@ -2,8 +2,8 @@
 
 单位按这个顺序选：
   1. 件数（包、瓶、盒、箱……）：每件多少钱；「250ml×24盒×2箱」按最先出现的单位算总件数（48 盒）；
-  2. 只有重量：每斤（g、kg、斤、公斤都换算成斤）；
-  3. 只有容量：每 100ml（L 换算成 ml）。
+  2. 只有容量：每 100ml（L 换算成 ml）；
+  只有重量（斤、g、kg）的不算。
 「拍2件」「2件」「两件」写在价格前后的，价格是这几件的总价，件数跟着乘。
 算不准的不算，返回 None：标题本来就是单价（0.9元/条）、有好几个价格、「第二件 0 元 / 半价」、算出来离谱的。
 """
@@ -14,7 +14,7 @@ from .classify import parse_price
 
 CN_NUM = {"一": 1, "二": 2, "两": 2, "俩": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 _N = r"(\d+(?:\.\d+)?|[一二两俩三四五六七八九十])"
-COUNT_UNITS = ("包|瓶|盒|箱|提|卷|袋|支|片|条|罐|桶|块|个|只|根|颗|粒|双|套|听|杯|贴|张|本|枚|台|对|斤装|连包|抽包|"
+COUNT_UNITS = ("包|瓶|盒|箱|提|卷|袋|支|片|条|罐|桶|块|个|只|根|颗|粒|双|套|听|杯|贴|张|本|枚|台|对|连包|抽包|"
                "大包|小包|件套|件装")
 SIZE_UNITS = r"(kg|KG|Kg|千克|公斤|g|G|克|斤|ml|ML|mL|毫升|L|l|升)"
 _MUL = r"\s*[*×xX✖]\s*"
@@ -43,21 +43,12 @@ def _fmt(v):
     return s.rstrip("0").rstrip(".") if "." in s else s
 
 
-def _jin(value, unit):
-    u = unit.lower()
-    if u in ("kg", "千克", "公斤"):
-        return value * 2
-    if u in ("g", "克"):
-        return value / 500
-    return value   # 斤
-
-
 def _ml(value, unit):
     return value * 1000 if unit.lower() in ("l", "升") else value
 
 
 def unit_price(title):
-    """返回 {"value": 单价, "unit": "包" / "斤" / "100ml", "text": "0.83元/包"}；算不出返回 None。"""
+    """返回 {"value": 单价, "unit": "包" / "100ml", "text": "0.83元/包"}；算不出返回 None。"""
     title = (title or "").replace("（", "(").replace("）", ")")
     price, per_unit = parse_price(title)
     if price is None or per_unit or price <= 0:
@@ -101,8 +92,7 @@ def unit_price(title):
     if unit.lower() in ("ml", "毫升", "l", "升"):
         ml = _ml(n, unit) * total_items
         return _result(price / ml * 100, "100ml") if ml >= 50 else None
-    jin = _jin(n, unit) * total_items
-    return _result(price / jin, "斤") if jin >= 0.2 else None
+    return None   # 只有重量（斤、g、kg）的不算单价
 
 
 def _result(value, unit):

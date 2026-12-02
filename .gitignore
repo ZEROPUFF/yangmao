@@ -26,3 +26,8 @@ web/node_modules/
 # 编辑器
 .vscode/
 .idea/
+
+# 其他 AI 工具的工作笔记
+.workbuddy/
+.workbuddy-ai/
+web/.workbuddy-ai/
