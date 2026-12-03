@@ -1,4 +1,5 @@
 from ...integrations.price import GOOD_VERDICTS, URGENT_VERDICTS, fetch_verdict
+from ...log import log
 from ..context import Step
 
 
@@ -11,7 +12,11 @@ class PriceJudge(Step):
     async def run(self, ctx, svc):
         if not ctx.settings.price_judge.enabled or ctx.item.source != "xianbao_fun":   # 线报酷的文章 ID 才能查
             return None
-        result = await fetch_verdict(svc.http, ctx.item.source_id, ctx.item.ref)
+        try:
+            result = await fetch_verdict(svc.http, ctx.item.source_id, ctx.item.ref)
+        except Exception as e:  # noqa: BLE001  价格判定只是附加信息，出任何错都不能影响这条线报和轮询
+            log(f"{ctx.item.ref} 价格判定出错（{type(e).__name__}: {e}），照原流程发")
+            return None
         if not result:
             return None
         verdict, label = result

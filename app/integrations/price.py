@@ -33,7 +33,11 @@ async def fetch_verdict(http, item_id, ref=""):
     if not isinstance(data, dict) or data.get("code") != 0:
         log(f"{ref} 价格判定接口返回异常 code={data.get('code') if isinstance(data, dict) else '?'}，照原流程发")
         return None
-    price = (data.get("data") or {}).get("price") or {}
+    # 每一层都检查类型：接口返回的结构不对时只跳过这条，不能抛异常卡住整轮轮询
+    body = data.get("data")
+    price = body.get("price") if isinstance(body, dict) else None
+    if not isinstance(price, dict):
+        return None
     verdict = str(price.get("verdict") or "").strip().lower()
     if not verdict:
         return None
