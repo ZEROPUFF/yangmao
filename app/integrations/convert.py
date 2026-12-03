@@ -22,6 +22,7 @@ class Conversion:
     is_item: bool = False      # 确认是单品（有商品图或淘口令），用于合集判定
     page: dict | None = None   # 淘宝：领券落地页要用的商品和券信息（见 taobao._page_data）
     comm: dict | None = None   # 京东 / 拼多多的佣金 {"rate": 比例 %, "fee": 每单元}；淘宝的在 page 里
+    landing: bool = False      # url 是淘宝领券落地页短链接（微信版也发它，不换成口令）
 
     @property
     def commission(self):
@@ -67,7 +68,7 @@ async def convert_one(http, s, link, ref=""):
     try:
         if platform == "jd" and c.jd.enabled and c.jd.union_id:
             conv.url, conv.image, jkl, conv.comm = await convert_jd(http, s, link)
-            if jkl:
+            if jkl and c.jd.with_jkl:
                 conv.extra = f"复制这条京口令打开京东：{jkl}"
         elif platform == "taobao" and c.taobao.enabled:
             tpwd = None

@@ -7,7 +7,7 @@
 
 微信版和 QQ 版的区别：
   - 纯文字（微信不认 Markdown）；
-  - 淘宝一律发淘口令（微信拦淘宝链接，落地页也容易被拦）；京东、拼多多发短链；
+  - 淘宝发领券落地页链接（开了落地页且生成成功时）；否则发淘口令（微信拦淘宝链接）；京东、拼多多发短链；
   - 汇总不靠编号取链接（微信里没有能 @ 的机器人），每条直接带链接 / 口令，只列 digest_max 条；
   - 美团、饿了么入口按 wechat.meituan_link_type / eleme_link_type 另外生成。
 入库、转链、过滤都和 QQ 共用，这里只是换一种方式渲染。
@@ -30,6 +30,8 @@ def tkl_line(token):
 
 def wechat_entry(conv):
     """一个转链结果在微信版里放什么：淘宝 → 淘口令；其他 → 推广链接 / 口令行。没有返回 None。"""
+    if conv.landing and conv.url:
+        return conv.url
     token = (conv.page or {}).get("token")
     if token:
         return tkl_line(token)

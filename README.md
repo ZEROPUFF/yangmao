@@ -148,13 +148,14 @@ config.json 按用途分组，每组对应管理台的一块：
 "convert": {
   "enabled": true, "max_links": 5,
   "zhetaoke": { "appkey": "..." },
-  "jd": { "enabled": true, "union_id": "..." },
+  "jd": { "enabled": true, "union_id": "...", "with_jkl": false },
   "taobao": { "enabled": true, "sid": "...", "pid": "mm_...", "link_mode": "tpwd" },
   "pdd": { "enabled": true, "app_key": "...", "app_secret": "...", "pid": "..." }
 }
 ```
 
 - 某个平台关掉（`enabled: false`）或账号没填全，它的链接原样发出去，其他平台照常转；
+- 京东 `with_jkl`：默认关，只发推广短链；打开后链接下面再附一行京口令；
 - 淘宝 `link_mode`：`tpwd` 只发淘口令（淘宝链接在 QQ 里打不开），`link` 链接和口令都发；
 - 淘宝领券落地页（可选，`convert.taobao.landing`，默认关）：转链成功后在自己的 Cloudflare Worker 上生成短链接，打开是券面额、券后价、倒计时和一键复制淘口令。淘宝链接和原帖淘口令优先换成落地页链接，生成不了再发淘口令。`where` 默认 `all`（线报、@ 取链接、定时推送、选品都用），`reply` 只在 @机器人 取链接的回复里用；`keep_tpwd` 默认关，打开后落地页链接下面再附一行淘口令。Worker 代码和部署步骤见 [tools/landing/README.md](tools/landing/README.md)；
 - 拼多多用的是自己在拼多多开放平台建的应用（`app_key` / `app_secret`）和多多进宝推广位 `pid`。PID 要先在多多进宝备案，**一个 PID 只在一台机器上调用**，换机器跑要重新备案。拼多多没有口令，消息里只有短链，商品图从商品详情接口拿；

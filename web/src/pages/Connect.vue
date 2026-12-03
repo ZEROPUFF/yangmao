@@ -185,7 +185,15 @@ const convText = computed(() => {
                 <b>京东</b><el-tag size="small" :type="jdState[1]">{{ jdState[0] }}</el-tag>
                 <span class="grow"></span><Switch v-model="ui.convert.jd.enabled" />
               </div>
-              <el-form-item label="京东联盟 unionId"><el-input v-model="ui.convert.jd.union_id" :disabled="!ui.convert.jd.enabled" /></el-form-item>
+              <div class="grid">
+                <el-form-item label="京东联盟 unionId"><el-input v-model="ui.convert.jd.union_id" :disabled="!ui.convert.jd.enabled" /></el-form-item>
+                <el-form-item label="发送形式">
+                  <el-select v-model="ui.convert.jd.with_jkl" :disabled="!ui.convert.jd.enabled">
+                    <el-option :value="false" label="只发链接" />
+                    <el-option :value="true" label="链接 + 京口令" />
+                  </el-select>
+                </el-form-item>
+              </div>
             </div>
 
             <div class="plat">

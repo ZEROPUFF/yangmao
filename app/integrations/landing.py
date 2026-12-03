@@ -51,7 +51,7 @@ async def apply_landing(http, s, conv, ref=""):
     url = await make_landing(http, s, conv.page, ref)
     if not url:
         return False
-    conv.url, conv.drop_link = url, False
+    conv.url, conv.drop_link, conv.landing = url, False, True
     if not s.convert.taobao.landing.keep_tpwd:
         conv.extra = None
     log(f"{ref} 领券落地页: {url}")

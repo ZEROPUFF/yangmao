@@ -417,6 +417,7 @@ class ZhetaokeConfig(_Model):
 class JDConvertConfig(_Model):
     enabled: bool = True
     union_id: str = ""
+    with_jkl: bool = False   # 链接下面再附一行京口令（默认不附：只发链接）
 
 
 class LandingConfig(_Model):

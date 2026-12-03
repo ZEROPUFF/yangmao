@@ -52,8 +52,9 @@ async def convert_tb(http, s, link):
     if not item_id:
         raise ConvertFail("解析不出商品：" + "；".join(notes))
     d2 = await ztk_get(http, "/api/open_gaoyongzhuanlian.ashx", {**base, "num_iid": item_id, "signurl": 5})
-    content = d2.get("content") or []
-    if not content:
+    content = d2.get("content") if isinstance(d2, dict) else None
+    # 出错时 content 是一句话（例如 {'status': 301, 'content': '很抱歉！该商品已下架！'}），不是列表
+    if not isinstance(content, list) or not content or not isinstance(content[0], dict):
         raise ConvertFail(f"高佣转链未成功 {brief(d2, s, 180)}")
     c = content[0]
     new = c.get("coupon_click_url") or c.get("shorturl2") or c.get("shorturl") or c.get("item_url")

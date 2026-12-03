@@ -11,7 +11,9 @@ from ..unitprice import with_unit_price
 
 
 def _wechat_conv(conv):
-    """微信版用的转链结果：淘宝（含落地页）只留淘口令一行，其他不变。"""
+    """微信版用的转链结果：落地页链接保留；淘宝其他情况只留淘口令一行，其他平台不变。"""
+    if conv.landing and conv.url:
+        return conv
     token = (conv.page or {}).get("token")
     if token:
         return Conversion(drop_link=True, extra=tkl_line(token), image=conv.image, is_item=conv.is_item)

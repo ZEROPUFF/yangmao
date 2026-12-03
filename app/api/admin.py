@@ -28,6 +28,7 @@ from ..paths import ADMIN_DIST_DIR
 from ..pipeline import Pipeline
 from ..pipeline.context import OUTCOME_LABELS, PostContext, Skip
 from ..pipeline.replace import obfuscate
+from ..pipeline.text import ENTRY_RE, add_scheme, tidy
 from ..pipeline.steps import (AIReview, Attribution, ConvertLinks, MatchRules, Normalize, OwnLinksOnly, QualityGate,
                               Render)
 from ..settings import (
@@ -562,8 +563,13 @@ async def convert_text_api(request: Request):
     s.wechat.enabled = True          # 两个版本都出
     s.filter.own.search_codes = False   # 自己贴的，不因为搜索码整条拦
     title, _, rest = raw.partition("\n")
-    item = Item(source="manual", source_id=str(int(time.time() * 1000)), title=title.strip(),
-                text=rest.strip() or title.strip(), cursor="", url="", images=[])
+    title, rest = title.strip(), rest.strip()
+    if ENTRY_RE.search(add_scheme(title)):
+        # 第一行里有链接 / 口令：标题不转链，整段都当正文，标题只留文字（否则原链接会原样留在标题行）
+        rest = raw
+        title = tidy(ENTRY_RE.sub(" ", add_scheme(title)))
+    item = Item(source="manual", source_id=str(int(time.time() * 1000)), title=title,
+                text=rest or title, cursor="", url="", images=[])
     ctx = PostContext(item=item, settings=s, rule=SimpleNamespace(name="手动", display_label="好价", allow_text_only=True))
     with trace() as events:
         for step in (Normalize(), Attribution(), ConvertLinks(), OwnLinksOnly(), Render()):
