@@ -7,7 +7,7 @@ from ..log import log, trace
 from .context import Halt, PostContext, Skip
 from .steps import (
     AffFilter, AIReview, Attribution, Classify, ConvertLinks, Dedupe, Enqueue, Layout, MatchRules, Normalize, OwnLinksOnly,
-    PostImages, QualityGate, Render, RequireTarget, Roundup, SendToGroup,
+    PostImages, PriceJudge, QualityGate, Render, RequireTarget, Roundup, SendToGroup,
 )
 
 DEFAULT_STEPS = [
@@ -17,6 +17,7 @@ DEFAULT_STEPS = [
     AffFilter(),      # 带别人邀请码 / aff 链接的不发
     QualityGate(),    # 纯文字、太单薄的不发
     Dedupe(),         # 和最近发过的标题相似就不发
+    PriceJudge(),     # 价格判定：best / near 走急单（不进汇总）；good 发送时加一行判定
     AIReview(),       # AI 审核（按规则开关；放在转链前，被拒的不浪费转链调用）
     Classify(),       # 商品分类和价格（统计面板用；关键词认不出才问 AI）
     PostImages(),     # 取原帖正文和图片（只对要发的线报请求原帖页面；列表里的正文没换行，链接会粘字）
@@ -46,6 +47,8 @@ class Outcome:
     events: list = field(default_factory=list)         # 处理期间写的日志 [[时间戳, 内容], ...]
     raw: str = ""                                       # 原文（读到原帖正文的话是原帖正文）
     goods: dict = field(default_factory=dict)          # 商品分类和价格，见 PostContext.goods
+    price_verdict: str = ""                             # 价格判定档次（best / near / good），没判定为空
+    urgent_pushed: bool = False                         # 按价格判定作为急单推到了发报群（时段选品时排除）
 
 
 class Pipeline:
@@ -60,6 +63,8 @@ class Pipeline:
         outcome.link_details = self._link_details(ctx)
         outcome.raw = ctx.item.text or ""
         outcome.goods = dict(ctx.goods)
+        outcome.price_verdict = ctx.price_verdict
+        outcome.urgent_pushed = bool(ctx.price_urgent and ctx.published and outcome.kind == "sent")
         return outcome
 
     async def _run(self, ctx, svc):

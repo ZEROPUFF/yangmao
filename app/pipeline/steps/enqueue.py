@@ -20,7 +20,7 @@ class Enqueue(Step):
 
     async def run(self, ctx, svc):
         s = ctx.settings
-        if s.send.mode != "digest" or is_urgent(s, ctx) or not s.qq.group_openid:
+        if s.send.mode != "digest" or ctx.price_urgent or is_urgent(s, ctx) or not s.qq.group_openid:
             return None
         if s.qq.full_groups:
             # 有直发群：发报群这边进汇总，但还要往下转链、排版，发给直发群；到发送那步再攒进汇总

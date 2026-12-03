@@ -38,6 +38,7 @@ class SendToGroup(Step):
             log(f"{ref} {label} 发报群发送结果: HTTP {status} {resp}" + ("" if status in (200, 201) else explain(resp)))
             if status in (200, 201):
                 svc.store.mark_delivered(pub, src, sid)
+                ctx.published = True
                 any_ok = True
             else:
                 publish_failed = True

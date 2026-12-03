@@ -6,6 +6,7 @@ from .attribution import Attribution, OwnLinksOnly
 from .convert_links import ConvertLinks
 from .dedupe import Dedupe
 from .enqueue import Enqueue
+from .price_judge import PriceJudge
 from .classify import Classify
 from .layout import Layout
 from .match_rules import MatchRules
@@ -18,6 +19,6 @@ from .roundup import Roundup
 from .send import SendToGroup
 
 __all__ = [
-    "AffFilter", "AIReview", "Attribution", "OwnLinksOnly", "Classify", "ConvertLinks", "Dedupe", "Enqueue", "Layout", "MatchRules", "Normalize", "PostImages", "QualityGate",
+    "AffFilter", "AIReview", "Attribution", "OwnLinksOnly", "Classify", "ConvertLinks", "Dedupe", "Enqueue", "Layout", "MatchRules", "Normalize", "PostImages", "PriceJudge", "QualityGate",
     "Render", "RequireTarget", "Roundup", "SendToGroup",
 ]

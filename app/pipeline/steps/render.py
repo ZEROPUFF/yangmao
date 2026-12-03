@@ -39,6 +39,9 @@ class Render(Step):
             rows = render_ai_body(s, ctx.ai_body, ctx.ai_tokens, ctx.links)
         else:
             rows = mark_inline_steps(render_inline(s, item.text, item.title, ctx.links))
+        # 价格判定：有档次（best / near / good）就在正文末尾加一行
+        verdict_rows = [("text", f"价格判定：{ctx.price_label}（近90天）")] if ctx.price_verdict else []
+        rows = list(rows) + verdict_rows
         ctx.text = "\n".join([title_line, rows_to_text(rows)]).rstrip()
         if s.wechat.enabled:
             # 微信版：同样的正文，淘宝链接 / 落地页换成淘口令
@@ -47,6 +50,7 @@ class Render(Step):
                 wrows = render_ai_body(s, ctx.ai_body, ctx.ai_tokens, wl)
             else:
                 wrows = mark_inline_steps(render_inline(s, item.text, item.title, wl))
+            wrows = list(wrows) + verdict_rows
             ctx.wechat_text = "\n".join([title_line, rows_to_text(wrows)]).rstrip()
 
         if item.images:

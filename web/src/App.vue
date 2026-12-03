@@ -26,12 +26,14 @@ const sections = [
     { id: 'logs', name: '日志', comp: Logs, icon: Document },
     { id: 'data', name: '数据', comp: Data, icon: Coin },
   ] },
+  { name: '发送', tabs: [
+    { id: 'groups', name: 'QQ', comp: Groups, icon: ChatDotRound },
+    { id: 'wechat', name: '微信', comp: Wechat, icon: ChatLineSquare },
+  ] },
   { name: '设置', tabs: [
     { id: 'rules', name: '规则', comp: Rules, icon: Filter },
     { id: 'process', name: '消息处理', comp: Process, icon: Operation },
-    { id: 'groups', name: '群和汇总', comp: Groups, icon: ChatDotRound },
     { id: 'schedule', name: '定时推送', comp: Schedule, icon: AlarmClock },
-    { id: 'wechat', name: '微信', comp: Wechat, icon: ChatLineSquare },
     { id: 'ai', name: 'AI', comp: Ai, icon: Cpu },
     { id: 'connect', name: '连接与账号', comp: Connect, icon: Connection },
   ] },

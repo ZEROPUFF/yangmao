@@ -63,6 +63,7 @@ class Scheduler:
                 "goods_main": outcome.goods.get("main"), "goods_sub": outcome.goods.get("sub"),
                 "price": outcome.goods.get("price"), "price_per_unit": 1 if outcome.goods.get("per_unit") else 0,
                 "classify_by": outcome.goods.get("by"),
+                "price_verdict": outcome.price_verdict, "urgent_pushed": 1 if outcome.urgent_pushed else 0,
             }, keep_days=settings.storage.records_days)
         except Exception as e:  # noqa: BLE001
             log(f"{item.ref} 处理记录写入 data.db 失败: {type(e).__name__}: {e}")

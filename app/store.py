@@ -17,10 +17,11 @@ from .paths import DB_PATH, LEGACY_SEEN_PATH
 
 
 POST_FIELDS = ("source", "source_id", "title", "url", "category", "rule", "kind", "code", "reason", "detail",
-               "raw", "text", "links", "events", "goods_main", "goods_sub", "price", "price_per_unit", "classify_by")
+               "raw", "text", "links", "events", "goods_main", "goods_sub", "price", "price_per_unit", "classify_by",
+               "price_verdict", "urgent_pushed")
 # posts 表后来加的列：旧库启动时自动补上
 _POST_EXTRA_COLUMNS = {"goods_main": "TEXT", "goods_sub": "TEXT", "price": "REAL", "price_per_unit": "INTEGER",
-                       "classify_by": "TEXT"}
+                       "classify_by": "TEXT", "price_verdict": "TEXT", "urgent_pushed": "INTEGER"}
 
 
 class Store:
@@ -146,7 +147,8 @@ class Store:
         with self._lock:
             cur = self._db.execute(
                 "SELECT id, source, source_id, title, raw, price, price_per_unit, goods_main, goods_sub, created_at"
-                " FROM posts WHERE code IN ('sent', 'queued') AND created_at >= ? ORDER BY created_at DESC", (since,))
+                " FROM posts WHERE code IN ('sent', 'queued') AND COALESCE(urgent_pushed, 0) = 0 AND created_at >= ?"
+                " ORDER BY created_at DESC", (since,))
             cols = [c[0] for c in cur.description]
             return [dict(zip(cols, r)) for r in cur.fetchall()]
 

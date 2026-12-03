@@ -641,6 +641,12 @@ class WechatConfig(_Model):
     eleme_link_type: str = "ele_word"
 
 
+class PriceJudgeConfig(_Model):
+    """价格判定：按线报 ID 查线报酷的近 90 天价格档次。best / near 走急单立即推发报群；good 发普通帖并加一行判定。
+    接口超时（3 秒）或失败时照原流程发。关掉后不再调用接口。"""
+    enabled: bool = True
+
+
 class Settings(_Model):
     qq: QQConfig = Field(default_factory=QQConfig)
     server: ServerConfig = Field(default_factory=ServerConfig)
@@ -655,6 +661,7 @@ class Settings(_Model):
     classify: ClassifyConfig = Field(default_factory=ClassifyConfig)            # 商品分类
     schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)            # 定时推送
     wechat: WechatConfig = Field(default_factory=WechatConfig)                  # 微信渠道（文案 + 企业微信推送）
+    price_judge: "PriceJudgeConfig" = Field(default_factory=lambda: PriceJudgeConfig())   # 价格判定（急单）
 
 
 class ConfigError(Exception):

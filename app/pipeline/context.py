@@ -70,6 +70,11 @@ class PostContext:
     # Enqueue：汇总模式下攒起来时给的编号；to_digest = 发报群这边进汇总（有直发群时照样往下做，发送那步再攒）
     digest_code: str = ""
     to_digest: bool = False
+    # PriceJudge：价格判定结果。price_verdict 是 best / near / good 等；price_urgent = 走急单（best / near）
+    price_verdict: str = ""
+    price_label: str = ""
+    price_urgent: bool = False
+    published: bool = False   # SendToGroup：已成功发到发报群
     # 群友 @机器人 取链接时做的回复（不是发到群里的线报）；领券落地页默认只用在这里
     for_reply: bool = False
     # ConvertLinks
