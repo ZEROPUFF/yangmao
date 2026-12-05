@@ -7,7 +7,7 @@ from ..log import log, trace
 from .context import Halt, PostContext, Skip
 from .steps import (
     AffFilter, AIReview, Attribution, Classify, ConvertLinks, Dedupe, Enqueue, Layout, MatchRules, Normalize, OwnLinksOnly,
-    PostImages, PriceJudge, QualityGate, Render, RequireTarget, Roundup, SendToGroup,
+    PostCheck, PostImages, PriceJudge, QualityGate, Render, RequireTarget, Roundup, SendToGroup,
 )
 
 DEFAULT_STEPS = [
@@ -21,6 +21,7 @@ DEFAULT_STEPS = [
     AIReview(),       # AI 审核（按规则开关；放在转链前，被拒的不浪费转链调用）
     Classify(),       # 商品分类和价格（统计面板用；关键词认不出才问 AI）
     PostImages(),     # 取原帖正文和图片（只对要发的线报请求原帖页面；列表里的正文没换行，链接会粘字）
+    PostCheck(),      # 描述检查：步骤后面没链接、描述不清的不发（要看原帖的换行，所以放在取正文之后）
     Attribution(),    # 去掉别人的推广：转不了的网站链接、别人的搜索码；提到扫码的不用原帖图
     Enqueue(),        # 汇总模式：不急的先攒着，后面的等群友来要时再做
     ConvertLinks(),   # 转链 + 商品图

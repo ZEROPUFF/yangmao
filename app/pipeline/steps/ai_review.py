@@ -17,6 +17,7 @@ FORMAT_INSTRUCTION = (
     "\n\n只输出一个 JSON 对象，不要输出任何其他文字："
     '{"pass": true 或 false, "reason": "不超过20字的理由"}'
 )
+LINK_NOTE = "\n\n注意：正文里的网址已替换成「[链接]」占位符，出现「[链接]」就表示那里有真实的链接，不要因此判定没有链接。"
 JSON_RE = re.compile(r"\{.*\}", re.S)
 
 
@@ -41,7 +42,7 @@ async def review(http, settings, rule, item):
     """返回 (是否通过, 理由)。AI 调用或解析失败抛 AIError。"""
     cfg = settings.ai.review
     profile = get_profile(settings, rule.ai_review.profile or cfg.profile)
-    prompt = (rule.ai_review.prompt or cfg.prompt).strip() + FORMAT_INSTRUCTION
+    prompt = (rule.ai_review.prompt or cfg.prompt).strip() + LINK_NOTE + FORMAT_INSTRUCTION
     body = re.sub(r"\s+", " ", URL_RE.sub("[链接]", item.text or "")).strip()[: cfg.max_chars]
     user = f"分类：{item.category or '未知'}\n标题：{item.title}\n正文：{body or '（无）'}"
     out = await chat(http, profile, [

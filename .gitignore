@@ -31,3 +31,5 @@ web/node_modules/
 .workbuddy/
 .workbuddy-ai/
 web/.workbuddy-ai/
+zhuanlian-app/config.json
+zhuanlian-app/forwarder.log

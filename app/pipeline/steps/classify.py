@@ -1,7 +1,7 @@
 from ...integrations.ai import chat, get_profile
 from ...log import log
 from ..classify import AI_PROMPT, UNKNOWN, classify_by_keywords, parse_ai_answer, parse_price
-from ..context import Step
+from ..context import Skip, Step
 
 
 class Classify(Step):
@@ -30,4 +30,6 @@ class Classify(Step):
                 log(f"{item.ref} 商品分类：AI 出错，记为未分类: {type(e).__name__}: {e}")
         main, sub = found or (UNKNOWN, UNKNOWN)
         ctx.goods = {"main": main, "sub": sub, "price": price, "per_unit": per_unit, "by": by if found else ""}
+        if cfg.whitelist and main not in cfg.whitelist:
+            return Skip(f"{item.ref}「{item.title[:30]}」大类「{main}」不在白名单，不发", code="category_off")
         return None

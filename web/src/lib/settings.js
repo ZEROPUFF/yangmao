@@ -102,7 +102,7 @@ const FIELD_NAMES = {
   wechat: '微信', digest_max: '汇总最多条数', webhook: '企业微信 webhook',
   schedule: '定时推送', slots: '时段', time: '时刻', days: '星期', links: '领券入口', refresh_at: '刷新时间', late_minutes: '补发时间',
   digest: '汇总', interval_minutes: '汇总间隔', max_lines: '最多列几条', keep_hours: '编号有效时间',
-  storage: '数据保留', records_days: '处理记录保留天数', classify: '商品分类', ai_profile: 'AI 接口',
+  storage: '数据保留', records_days: '处理记录保留天数', classify: '商品分类', ai_profile: 'AI 接口', whitelist: '大类白名单',
 }
 
 export function errorText(e) {

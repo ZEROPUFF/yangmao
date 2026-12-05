@@ -11,6 +11,7 @@ from .classify import Classify
 from .layout import Layout
 from .match_rules import MatchRules
 from .normalize import Normalize
+from .post_check import PostCheck
 from .post_images import PostImages
 from .quality_gate import QualityGate
 from .render import Render
@@ -19,6 +20,6 @@ from .roundup import Roundup
 from .send import SendToGroup
 
 __all__ = [
-    "AffFilter", "AIReview", "Attribution", "OwnLinksOnly", "Classify", "ConvertLinks", "Dedupe", "Enqueue", "Layout", "MatchRules", "Normalize", "PostImages", "PriceJudge", "QualityGate",
+    "AffFilter", "AIReview", "Attribution", "OwnLinksOnly", "Classify", "ConvertLinks", "Dedupe", "Enqueue", "Layout", "MatchRules", "Normalize", "PostCheck", "PostImages", "PriceJudge", "QualityGate",
     "Render", "RequireTarget", "Roundup", "SendToGroup",
 ]

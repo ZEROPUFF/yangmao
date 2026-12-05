@@ -1,0 +1,57 @@
+{
+  "ai": {
+    "profiles": {
+      "review": {
+        "base_url": "https://你的AI接口地址/v1",
+        "model": "模型名",
+        "api_key": "AI Key"
+      },
+      "layout": {
+        "base_url": "https://你的AI接口地址/v1",
+        "model": "模型名",
+        "api_key": "AI Key"
+      }
+    },
+    "review": {
+      "enabled": true,
+      "profile": "review",
+      "on_error": "pass"
+    },
+    "layout": {
+      "enabled": true,
+      "profile": "layout",
+      "fallback_profile": ""
+    }
+  },
+  "convert": {
+    "enabled": true,
+    "max_links": 5,
+    "zhetaoke": {
+      "appkey": "折淘客 AppKey"
+    },
+    "jd": {
+      "enabled": true,
+      "union_id": "京东联盟 unionId",
+      "with_jkl": false
+    },
+    "taobao": {
+      "enabled": true,
+      "sid": "淘宝 SID（导购）",
+      "pid": "mm_xxx_xxx_xxx",
+      "link_mode": "tpwd",
+      "landing": {
+        "enabled": false,
+        "base_url": "",
+        "api_token": "",
+        "where": "all",
+        "keep_tpwd": false
+      }
+    },
+    "pdd": {
+      "enabled": true,
+      "app_key": "",
+      "app_secret": "",
+      "pid": ""
+    }
+  }
+}

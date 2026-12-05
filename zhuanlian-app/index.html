@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8">
+  <title>线报转链</title>
+  <style>
+    body {
+      font-family: "Microsoft YaHei", sans-serif;
+      margin: 0;
+      background: #f5f6f8;
+      color: #222;
+    }
+
+    header {
+      background: #2d6cdf;
+      color: #fff;
+      padding: 14px 24px;
+      font-size: 18px;
+    }
+
+    main {
+      max-width: 960px;
+      margin: 20px auto;
+      padding: 0 16px;
+    }
+
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      height: 180px;
+      font-size: 14px;
+      padding: 10px;
+      border: 1px solid #ccd;
+      border-radius: 6px;
+    }
+
+    button {
+      background: #2d6cdf;
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      padding: 8px 18px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button.ghost {
+      background: #e6e9f0;
+      color: #222;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+
+    button:disabled {
+      background: #9ab;
+      cursor: wait;
+    }
+
+    .tip {
+      color: #667;
+      font-size: 13px;
+      margin: 8px 0;
+    }
+
+    .err {
+      color: #c0392b;
+      margin: 10px 0;
+      white-space: pre-wrap;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin: 14px 0;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    pre {
+      white-space: pre-wrap;
+      word-break: break-all;
+      background: #fafbfc;
+      border: 1px solid #e3e6ec;
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 13px;
+      margin: 0;
+    }
+
+    .link {
+      display: flex;
+      gap: 14px;
+      border-top: 1px solid #eee;
+      padding: 12px 0;
+    }
+
+    .link:first-child {
+      border-top: 0;
+    }
+
+    .link img {
+      width: 96px;
+      height: 96px;
+      object-fit: contain;
+      border: 1px solid #eee;
+      border-radius: 6px;
+      flex: none;
+      background: #fff;
+    }
+
+    .noimg {
+      width: 96px;
+      height: 96px;
+      border: 1px dashed #ccc;
+      border-radius: 6px;
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #aaa;
+      font-size: 12px;
+    }
+
+    .meta {
+      flex: 1;
+      min-width: 0;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .meta .orig {
+      color: #889;
+      word-break: break-all;
+    }
+
+    .meta .new {
+      word-break: break-all;
+    }
+
+    .comm {
+      color: #0a7d3b;
+      font-weight: 600;
+    }
+
+    .nocomm {
+      color: #aaa;
+    }
+
+    .fail {
+      color: #c0392b;
+    }
+
+    details {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #667;
+    }
+  </style>
+</head>
+
+<body>
+  <header>线报转链</header>
+  <main>
+    <p class="tip">贴一整段线报（第一行当标题），点「换成我的」。只在这台电脑上运行，不发任何消息。</p>
+    <textarea id="src" placeholder="粘贴线报原文……"></textarea>
+    <p><button id="go">换成我的</button></p>
+    <div id="out"></div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function copyText(text, btn) {
+      navigator.clipboard.writeText(text).then(() => {
+        const old = btn.textContent; btn.textContent = "已复制";
+        setTimeout(() => btn.textContent = old, 1200);
+      });
+    }
+
+    function commissionText(c) {
+      return c ? `<span class="comm">佣金 ${esc(c)}</span>` : `<span class="nocomm">佣金：无数据</span>`;
+    }
+
+    function render(data) {
+      if (!data.ok) {
+        $("out").innerHTML = `<div class="err">没换成：${esc(data.error || "未知原因")}</div>`;
+        return;
+      }
+      let html = `<div class="tip">排版：${esc(data.layout)}${data.review ? "；AI 审核：" + esc(data.review) : ""}</div>`;
+      html += `<div class="card"><h3>正文（QQ 版）<button class="ghost" id="cq">复制</button></h3><pre id="tq">${esc(data.qq)}</pre></div>`;
+      html += `<div class="card"><h3>正文（微信版）<button class="ghost" id="cw">复制</button></h3><pre id="tw">${esc(data.wechat)}</pre></div>`;
+      if (data.links.length) {
+        html += `<div class="card"><h3>链接</h3>`;
+        for (const l of data.links) {
+          const img = l.image
+            ? `<img src="${esc(l.image)}" alt="">`
+            : `<div class="noimg">无图</div>`;
+          const newLine = l.url
+            ? `<div class="new">推广链接：<a href="${esc(l.url)}" target="_blank">${esc(l.url)}</a></div>`
+            : `<div class="fail">没转成，保留原链接（或者这个平台没开）</div>`;
+          const tok = l.token ? `<div class="new">口令：${esc(l.token)}</div>` : "";
+          html += `<div class="link">${img}<div class="meta">
+        <div class="orig">原链接：${esc(l.original)}</div>${newLine}${tok}
+        <div>${commissionText(l.commission)}</div></div></div>`;
+        }
+        html += `</div>`;
+      }
+      if (data.events && data.events.length) {
+        html += `<details><summary>处理过程</summary><pre>${esc(data.events.join("\n"))}</pre></details>`;
+      }
+      $("out").innerHTML = html;
+      $("cq").onclick = e => copyText($("tq").textContent, e.target);
+      $("cw").onclick = e => copyText($("tw").textContent, e.target);
+    }
+
+    $("go").onclick = async () => {
+      const btn = $("go");
+      const text = $("src").value.trim();
+      if (!text) { $("out").innerHTML = `<div class="err">内容为空</div>`; return; }
+      btn.disabled = true; btn.textContent = "转换中……";
+      $("out").innerHTML = "";
+      try {
+        const resp = await fetch("/api/convert", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+        render(await resp.json());
+      } catch (e) {
+        $("out").innerHTML = `<div class="err">连不上本机小工具：${esc(e.message)}</div>`;
+      } finally {
+        btn.disabled = false; btn.textContent = "换成我的";
+      }
+    };
+  </script>
+</body>
+
+</html>

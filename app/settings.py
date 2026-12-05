@@ -503,6 +503,8 @@ class ClassifyConfig(_Model):
     enabled: bool = True
     ai: bool = True            # 关键词认不出时问 AI
     ai_profile: str = "zhipu"  # 用哪套 AI 接口（建议用免费的智谱 glm-4-flash）
+    # 商品大类白名单：只发这些大类的线报（如 "个护"、"零食"）。空 = 不限。未分类的线报也算不在白名单里
+    whitelist: list[str] = Field(default_factory=list)
 
 
 class StorageConfig(_Model):

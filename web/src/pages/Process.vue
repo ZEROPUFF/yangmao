@@ -12,6 +12,12 @@ import { splitList } from '@/lib/settings.js'
 import { defaults, ui } from '@/store.js'
 
 const tab = ref('filter')
+
+// 商品大类（和后端 app/pipeline/classify.py 的大类名一致）
+const GOODS_CATEGORIES = [
+  '羊毛福利', '餐饮外卖', '纸品', '个护', '美妆护肤', '洗衣清洁', '图书', '家居日用', '母婴', '宠物',
+  '医药保健', '零食', '乳品饮料', '粮油调味', '速食冻品', '数码', '生鲜果蔬',
+]
 </script>
 
 <template>
@@ -32,6 +38,11 @@ const tab = ref('filter')
           </Opt>
           <Opt title="合集判定：链接数至少" desc="达到这个数且没有具体商品，算合集帖" unit="个">
             <Num v-model="ui.filter.roundup_min_links" :min="2" />
+          </Opt>
+          <Opt title="商品大类白名单" desc="只发选中大类的线报，其余不发（包括认不出大类的）。不选 = 不限。大类由关键词表认，要「商品分类」开着才生效">
+            <el-select v-model="ui.classify.whitelist" multiple clearable collapse-tags placeholder="不限" :disabled="!ui.classify.enabled" style="width:420px">
+              <el-option v-for="c in GOODS_CATEGORIES" :key="c" :value="c" :label="c" />
+            </el-select>
           </Opt>
         </el-tab-pane>
 

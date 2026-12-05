@@ -39,6 +39,8 @@ OUTCOME_LABELS = {
     "ai_reject": "AI 拒绝",
     "ai_error": "AI 出错跳过",
     "roundup": "合集跳过",
+    "category_off": "大类不在白名单",
+    "unclear": "步骤缺链接 / 描述不清",
     "no_target": "未捕获群",
     "send_failed": "发送失败",
     "skipped": "跳过",
